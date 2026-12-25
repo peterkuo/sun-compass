@@ -1,0 +1,3710 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#ede7da">
+  <meta name="description" content="Sun Compass — a brass drafting compass for homebuyers to preview equinox and solstice sunlight paths, direct-light hours, and afternoon west-sun exposure offline.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sun Compass">
+  <meta property="og:description" content="Preview spring equinox, summer solstice, and winter solstice sunlight paths and west-sun glare right from a window. 100% offline, zero uploads.">
+  <meta property="og:url" content="https://peterkuo.github.io/sun-compass/">
+  <title>Sun Compass</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #ede7da;
+  --surface: #f7f3ea;
+  --surface-elevated: #fcfaf4;
+  --ink: #26231e;
+  --ink-soft: #5a5246;
+  --brass: #7f5d22;
+  --brass-hi: #dcc186;
+  --accent: #8f5b1a;
+  --summer: #b84a2c;
+  --equinox: #2f6e5e;
+  --winter: #345778;
+  --west-bg: #f6e7dc;
+  --west-ink: #8a3118;
+  --line: #d4cab5;
+  --radius: 12px;
+  --tap-min: 44px;
+  --top-gap: 40px;
+  font: 100%/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(28px, 5svh, 58px); }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 16px; }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap)) max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background:
+    radial-gradient(circle at 20% 10%, rgba(255, 252, 243, 0.55), transparent 55%),
+    radial-gradient(circle at 85% 90%, rgba(168, 134, 72, 0.1), transparent 45%),
+    var(--bg);
+}
+
+.error-bar {
+  position: fixed;
+  inset-inline: 12px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  max-width: 34rem;
+  margin-inline: auto;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: #3d241c;
+  color: #fdf8ef;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.error-bar[hidden] { display: none; }
+.error-bar button {
+  background: #e6d7bd;
+  color: #26231e;
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 12px;
+  min-height: var(--tap-min);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.shell {
+  width: min(100%, 66rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 2vh, 22px);
+}
+
+/* Header */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: nowrap;
+}
+.title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 2px 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.title-group strong {
+  font-size: clamp(1.06rem, 2.2vw, 1.38rem);
+  letter-spacing: 0.01em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.version-tag {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  white-space: nowrap;
+}
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+}
+
+button, select, input[type="number"], #offline {
+  font: inherit;
+  color: inherit;
+  min-height: var(--tap-min);
+  border-radius: var(--radius);
+}
+button, select, #offline {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+}
+button:hover, select:hover, #offline:hover {
+  border-color: #b4a383;
+}
+button:active {
+  transform: translateY(1px);
+  background: #e9e1d0;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: none;
+  padding: 6px 10px;
+  white-space: nowrap;
+  font-size: 0.96rem;
+}
+.icon-btn {
+  min-width: var(--tap-min);
+  padding: 0 12px;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+/* Main two-column drafting desk */
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(14px, 2.4vw, 28px);
+  align-items: start;
+}
+@media (min-width: 820px), (orientation: landscape) and (min-width: 680px) {
+  .desk {
+    grid-template-columns: minmax(290px, 420px) minmax(0, 1fr);
+    align-items: center;
+  }
+}
+
+.instrument-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Heading readout bar */
+.heading-bar {
+  width: min(100%, 340px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.nudge-btn {
+  min-width: 54px;
+  padding: 6px 10px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface);
+}
+.heading-readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  min-width: 9.2rem;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--line);
+}
+#headingVal {
+  font-size: 1.48rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  min-width: 3.4ch;
+  text-align: center;
+}
+.heading-dir {
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--brass);
+  min-width: 2.8ch;
+  text-align: center;
+}
+
+/* Compass SVG */
+.compass-frame {
+  width: min(100%, 360px);
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .compass-frame {
+    width: min(100%, 270px);
+  }
+}
+.compass-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 50%;
+}
+.compass-svg.dragging {
+  cursor: grabbing;
+}
+.compass-svg text {
+  font-family: inherit;
+  pointer-events: none;
+}
+
+.drag-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+/* Time scrubber */
+.time-control {
+  width: min(100%, 352px);
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.time-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.88rem;
+  margin-bottom: 4px;
+}
+.time-header label {
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+.mono {
+  font-variant-numeric: tabular-nums;
+}
+#timeReadout {
+  font-weight: 700;
+  font-size: 0.98rem;
+  min-width: 5ch;
+  text-align: center;
+}
+.sun-coords {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  margin-inline-start: auto;
+  min-width: 9.5ch;
+  text-align: end;
+}
+#timeSlider {
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.time-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Right info & controls column */
+.panel-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.card {
+  background: var(--surface-elevated);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  min-width: 0;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.card-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.meta-pill {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.ui-icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+}
+
+/* West sun banner */
+.west-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.west-banner[data-level="none"] {
+  border-color: #b7d0c7;
+  background: #edf4f1;
+  color: #1f4f42;
+}
+.west-banner[data-level="mild"] {
+  border-color: #e4cc9a;
+  background: #fbf3e1;
+  color: #6d4711;
+}
+.west-banner[data-level="strong"] {
+  border-color: #dfb2a2;
+  background: var(--west-bg);
+  color: var(--west-ink);
+}
+.west-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.west-copy strong {
+  font-size: 0.98rem;
+  line-height: 1.25;
+}
+.west-copy span {
+  font-size: 0.85rem;
+  opacity: 0.9;
+}
+
+/* Season timeline table */
+.season-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.season-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.season-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.season-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.season-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.season-hours {
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  font-weight: 600;
+}
+.season-range {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+.timeline-track {
+  position: relative;
+  height: 14px;
+  border-radius: 999px;
+  background: #e9e1d2;
+  overflow: hidden;
+  border: 1px solid rgba(110, 92, 60, 0.16);
+}
+.timeline-west-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(184, 74, 44, 0.11),
+    rgba(184, 74, 44, 0.11) 3px,
+    transparent 3px,
+    transparent 6px
+  );
+  pointer-events: none;
+}
+.timeline-seg {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  border-radius: 999px;
+}
+.timeline-needle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ink);
+  transform: translateX(-1px);
+  opacity: 0.72;
+  pointer-events: none;
+}
+.axis-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.legend-row {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.swatch-west {
+  display: inline-block;
+  width: 16px;
+  height: 8px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(184, 74, 44, 0.45),
+    rgba(184, 74, 44, 0.45) 3px,
+    rgba(184, 74, 44, 0.08) 3px,
+    rgba(184, 74, 44, 0.08) 6px
+  );
+  border: 1px solid rgba(184, 74, 44, 0.35);
+}
+
+/* Controls card */
+.controls-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.city-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.chip {
+  padding: 6px 4px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chip[aria-pressed="true"] {
+  background: var(--brass);
+  border-color: #624515;
+  color: #fcfaf4;
+  font-weight: 600;
+}
+
+.custom-coords {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.custom-coords[hidden] { display: none; }
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  min-width: 0;
+}
+.field input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-elevated);
+  font-variant-numeric: tabular-nums;
+}
+.primary-btn {
+  background: var(--accent);
+  border-color: #663f0e;
+  color: #fcfaf4;
+  padding: 6px 14px;
+  font-weight: 600;
+}
+.primary-btn:hover { background: #784b14; }
+.primary-btn:active { background: #643e10; }
+
+.action-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 12px;
+  font-weight: 600;
+  font-size: 0.94rem;
+}
+.action-btn[aria-pressed="true"] {
+  background: #2f6e5e;
+  border-color: #214e42;
+  color: #fcfaf4;
+}
+
+.sensor-status {
+  margin: 0;
+  font-size: 0.84rem;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #f5ebd4;
+  border: 1px solid #decaa0;
+  color: #5c4014;
+}
+.sensor-status[hidden] { display: none; }
+
+.steel-note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
+.coord-readout {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  text-align: end;
+}
+
+/* Toast (never shifts layout) */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  transform: translate(-50%, 10px);
+  background: #26231e;
+  color: #fcfaf4;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  z-index: 30;
+  max-width: min(92vw, 24rem);
+  text-align: center;
+}
+.toast.show {
+  opacity: 0.96;
+  transform: translate(-50%, 0);
+}
+
+/* Help dialog */
+dialog {
+  color: inherit;
+  width: min(92vw, 29rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface-elevated);
+  padding: 18px 20px;
+  box-shadow: 0 20px 50px rgba(38, 35, 30, 0.28);
+}
+dialog::backdrop { background: rgba(38, 35, 30, 0.42); }
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+h2 { margin: 0; font-size: 1.18rem; }
+h3 { margin: 1rem 0 0.3rem; font-size: 0.96rem; }
+p { margin: 0.25rem 0 0.6rem; font-size: 0.93rem; line-height: 1.5; }
+
+.prefs-section {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+}
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 0.9rem;
+}
+.pref-row select,
+.pref-row input {
+  width: 6.4rem;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+.pref-note {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+.guide-section {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+
+#offline {
+  display: block;
+  margin-top: 1rem;
+  padding: 10px 12px;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#update[hidden] { display: none; }
+#update {
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #e5decb;
+  overflow-wrap: anywhere;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.9rem; }
+
+#versions { margin-block: 1rem; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.9rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.85rem; color: var(--ink-soft); }
+#pastVersions a, #allVersions {
+  display: flex; align-items: center; justify-content: center; font: inherit; color: inherit;
+  background: #e5decb; text-decoration: none; padding: 8px 12px; border-radius: 12px;
+  min-width: 48px; min-height: 44px; text-align: center; touch-action: manipulation;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+#versions a:active { opacity: 0.72; }
+
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  font-size: 0.9rem;
+}
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+.footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--brass);
+}
+footer summary { color: var(--brass); cursor: pointer; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; }
+
+@media (max-width: 420px) {
+  .custom-coords {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .custom-coords .primary-btn {
+    grid-column: 1 / -1;
+  }
+  .action-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .city-row {
+    gap: 5px;
+  }
+  .chip {
+    font-size: 0.86rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <div id="errorBar" class="error-bar" role="alert" hidden>
+    <span data-text="errorNotice">Something went wrong.</span>
+    <button id="errorReset" type="button" data-text="errorReset">Reset &amp; reload</button>
+  </div>
+
+  <main class="shell">
+    <header class="topbar">
+      <div class="title-group">
+        <strong id="appTitle" data-text="appName">Sun Compass</strong>
+        <span id="version" class="version-tag" dir="ltr"></span>
+      </div>
+      <div class="topbar-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" class="icon-btn" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div class="desk">
+      <section class="instrument-col" aria-label="Solar compass">
+        <div class="heading-bar">
+          <button id="nudgeLeft" class="nudge-btn" type="button" aria-label="-5°">−5°</button>
+          <div class="heading-readout" dir="ltr">
+            <output id="headingVal">180°</output>
+            <span id="headingDir" class="heading-dir">S</span>
+          </div>
+          <button id="nudgeRight" class="nudge-btn" type="button" aria-label="+5°">+5°</button>
+        </div>
+
+        <div class="compass-frame">
+          <svg id="compassDial" class="compass-svg" viewBox="0 0 360 360"
+               role="slider" tabindex="0" aria-label="Window heading"
+               aria-valuemin="0" aria-valuemax="359" aria-valuenow="180">
+            <defs>
+              <linearGradient id="brassRim" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#e3ca90"/>
+                <stop offset="28%" stop-color="#b48d44"/>
+                <stop offset="56%" stop-color="#765622"/>
+                <stop offset="80%" stop-color="#cfa963"/>
+                <stop offset="100%" stop-color="#5d4218"/>
+              </linearGradient>
+              <linearGradient id="brassInner" x1="100%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#694b1d"/>
+                <stop offset="45%" stop-color="#c9a55e"/>
+                <stop offset="100%" stop-color="#8b692b"/>
+              </linearGradient>
+              <radialGradient id="dialFace" cx="46%" cy="42%" r="60%">
+                <stop offset="0%" stop-color="#fcfaf4"/>
+                <stop offset="72%" stop-color="#f3ede0"/>
+                <stop offset="100%" stop-color="#ddd3bc"/>
+              </radialGradient>
+              <radialGradient id="glassGlint" cx="30%" cy="22%" r="65%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.34"/>
+                <stop offset="55%" stop-color="#ffffff" stop-opacity="0.06"/>
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="pivotPin" cx="35%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#f0dca8"/>
+                <stop offset="55%" stop-color="#ab833b"/>
+                <stop offset="100%" stop-color="#4e3612"/>
+              </radialGradient>
+              <filter id="dialShadow" x="-15%" y="-15%" width="130%" height="135%">
+                <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#3c301c" flood-opacity="0.22"/>
+              </filter>
+              <clipPath id="skyClip">
+                <circle cx="180" cy="180" r="118"/>
+              </clipPath>
+            </defs>
+
+            <!-- Outer brushed brass casing -->
+            <circle cx="180" cy="180" r="168" fill="url(#brassRim)" filter="url(#dialShadow)"/>
+            <circle cx="180" cy="180" r="165" fill="none" stroke="#f2dfb0" stroke-opacity="0.45" stroke-width="1"/>
+            <circle cx="180" cy="180" r="154" fill="url(#brassInner)"/>
+            <circle cx="180" cy="180" r="149" fill="url(#dialFace)"/>
+            <circle cx="180" cy="180" r="149" fill="none" stroke="#5b4624" stroke-opacity="0.28" stroke-width="1.2"/>
+
+            <!-- Fixed window field-of-view cone pointing straight ahead (12 o'clock) -->
+            <path id="windowCone" d="" fill="#d8a232" fill-opacity="0.16" stroke="#b07a1d" stroke-opacity="0.52" stroke-width="1.25"/>
+
+            <!-- Rotating engraved compass ring & solar projection -->
+            <g id="rotatingRose">
+              <g id="westWedge"></g>
+              <g id="tickMarks"></g>
+              <g id="cardinalLabels"></g>
+              <!-- Sky projection grid (elevation 0/30/60 deg) -->
+              <circle cx="180" cy="180" r="118" fill="none" stroke="#7c705c" stroke-opacity="0.32" stroke-width="0.9"/>
+              <circle cx="180" cy="180" r="78.67" fill="none" stroke="#7c705c" stroke-opacity="0.22" stroke-dasharray="2.5 3.5" stroke-width="0.8"/>
+              <circle cx="180" cy="180" r="39.33" fill="none" stroke="#7c705c" stroke-opacity="0.22" stroke-dasharray="2.5 3.5" stroke-width="0.8"/>
+              <line x1="62" y1="180" x2="298" y2="180" stroke="#7c705c" stroke-opacity="0.18" stroke-width="0.8"/>
+              <line x1="180" y1="62" x2="180" y2="298" stroke="#7c705c" stroke-opacity="0.18" stroke-width="0.8"/>
+              <g clip-path="url(#skyClip)">
+                <g id="solarPaths"></g>
+                <g id="solarDots"></g>
+              </g>
+              <!-- Subtle center cardinal needle -->
+              <g id="northNeedle">
+                <polygon points="180,156 185,180 180,176" fill="#b84a2c"/>
+                <polygon points="180,156 175,180 180,176" fill="#8f321b"/>
+                <polygon points="180,204 185,180 180,184" fill="#4f483d"/>
+                <polygon points="180,204 175,180 180,184" fill="#2e2922"/>
+              </g>
+            </g>
+
+            <!-- Fixed glass sheen & center brass pin -->
+            <circle cx="180" cy="180" r="148" fill="url(#glassGlint)" pointer-events="none"/>
+            <circle cx="180" cy="180" r="5.5" fill="url(#pivotPin)" stroke="#523915" stroke-width="0.9"/>
+
+            <!-- Fixed top lubber line & window frame indicator (12 o'clock) -->
+            <g class="lubber" pointer-events="none">
+              <line x1="180" y1="12" x2="180" y2="33" stroke="#8f321b" stroke-width="2.4" stroke-linecap="round"/>
+              <polygon points="180,36 173,22 187,22" fill="#b84a2c" stroke="#f7f2e4" stroke-width="1"/>
+              <rect x="150" y="6" width="60" height="7" rx="3.5" fill="#70521f" stroke="#ebd49c" stroke-width="1"/>
+            </g>
+          </svg>
+        </div>
+
+        <p class="drag-hint" data-text="dragHint">Drag the brass dial to match your window facing</p>
+
+        <div class="time-control">
+          <div class="time-header">
+            <label for="timeSlider" data-text="timeOfDay">Time of day</label>
+            <span id="timeReadout" class="mono" dir="ltr">09:00</span>
+            <span id="sunCoords" class="mono sun-coords" dir="ltr"></span>
+          </div>
+          <input id="timeSlider" type="range" min="300" max="1140" step="5" value="540">
+          <div class="time-ticks" dir="ltr">
+            <span>05:00</span>
+            <span>09:00</span>
+            <span>12:00</span>
+            <span>15:00</span>
+            <span>19:00</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-col" aria-label="Sunlight analysis">
+        <div id="westBanner" class="west-banner" data-level="none">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <div class="west-copy">
+            <strong id="westTitle"></strong>
+            <span id="westDetail" class="mono"></span>
+          </div>
+        </div>
+
+        <div class="card schedule-card">
+          <div class="card-head">
+            <h2 data-text="scheduleTitle">Direct window sunlight</h2>
+            <span id="spreadBadge" class="meta-pill mono" dir="ltr"></span>
+          </div>
+          <div id="seasonRows" class="season-rows"></div>
+          <div class="axis-labels" dir="ltr">
+            <span>05:00</span>
+            <span>12:00</span>
+            <span>19:00</span>
+          </div>
+          <div class="legend-row">
+            <span class="legend-item"><i class="swatch-west"></i><span data-text="westZoneLabel">Afternoon west sun</span></span>
+          </div>
+        </div>
+
+        <div class="card controls-card">
+          <div class="city-row" role="group" aria-label="Location">
+            <button id="cityTaipei" class="chip" type="button" data-city="taipei" data-text="cityTaipei">Taipei</button>
+            <button id="cityTaichung" class="chip" type="button" data-city="taichung" data-text="cityTaichung">Taichung</button>
+            <button id="cityKaohsiung" class="chip" type="button" data-city="kaohsiung" data-text="cityKaohsiung">Kaohsiung</button>
+            <button id="cityCustom" class="chip" type="button" data-city="custom" data-text="cityCustom">Custom</button>
+          </div>
+
+          <div id="customCoords" class="custom-coords" hidden>
+            <label class="field">
+              <span data-text="latLabel">Latitude</span>
+              <input id="latInput" type="number" step="0.001" min="-66.4" max="66.4" value="25.033" dir="ltr">
+            </label>
+            <label class="field">
+              <span data-text="lngLabel">Longitude</span>
+              <input id="lngInput" type="number" step="0.001" min="-180" max="180" value="121.565" dir="ltr">
+            </label>
+            <button id="applyCoords" class="primary-btn" type="button" data-text="applyBtn">Apply</button>
+          </div>
+
+          <div class="action-row">
+            <button id="sensorBtn" class="action-btn" type="button">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                <polygon points="15.5,8.5 13.5,13.5 8.5,15.5 10.5,10.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+              </svg>
+              <span id="sensorLabel" data-text="sensorStart">Live compass</span>
+            </button>
+            <button id="shareBtn" class="action-btn" type="button">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span data-text="shareBtn">Share</span>
+            </button>
+          </div>
+
+          <p id="sensorStatus" class="sensor-status" role="status" hidden></p>
+          <p class="steel-note" data-text="steelGuard">Indoor steel rebar can skew phone magnetometers. Drag the brass dial manually to fine-tune the heading.</p>
+          <p id="coordReadout" class="coord-readout mono" dir="ltr"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" class="icon-btn" aria-label="Close">×</button>
+    </form>
+
+    <section class="prefs-section">
+      <h3 data-text="prefsTitle">Preferences</h3>
+      <label class="pref-row">
+        <span data-text="windowWidthLabel">Window opening angle</span>
+        <select id="spreadSelect">
+          <option value="60">60°</option>
+          <option value="110" selected>110°</option>
+          <option value="150">150°</option>
+        </select>
+      </label>
+      <label class="pref-row">
+        <span data-text="horizonLabel">Obstacle horizon cutoff</span>
+        <select id="horizonSelect">
+          <option value="0" selected>0°</option>
+          <option value="10">10°</option>
+          <option value="20">20°</option>
+        </select>
+      </label>
+      <label class="pref-row">
+        <span data-text="declLabel">Magnetic declination (°)</span>
+        <input id="declInput" type="number" step="0.5" min="-30" max="30" value="0" dir="ltr">
+      </label>
+      <p class="pref-note" data-text="declHint">Set to about -4.5° in Taiwan for magnetic-to-true north correction when using the live sensor.</p>
+    </section>
+
+    <section class="guide-section">
+      <h3 data-text="guideReadTitle">Reading the arcs</h3>
+      <p data-text="guideReadBody">Stand facing the window so the top lubber mark points outside. Colored arcs show the sun path for Summer Solstice, Equinox, and Winter Solstice. Bold sunlit segments enter your window.</p>
+      <h3 data-text="guideSensorTitle">Sensor &amp; manual override</h3>
+      <p data-text="guideSensorBody">iOS Safari asks for motion permission once. Reinforced concrete and elevators distort compass sensors indoors; drag the brass dial or tap -5° / +5° whenever needed.</p>
+      <h3 data-text="guidePrivacyTitle">Offline &amp; privacy</h3>
+      <p data-text="guidePrivacyBody">All astronomy runs locally with zero uploads. Shared links place heading and coordinates after # in the URL fragment, never sent to a server.</p>
+    </section>
+
+    <p data-text="fixedVersion"></p>
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=sun-compass&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "appName": "Sun Compass",
+    "moreApps": "More apps by TaiOne ↗",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "errorNotice": "Something went wrong.",
+    "errorReset": "Reset settings",
+    "dragHint": "Drag the brass dial to align with your window",
+    "timeOfDay": "Time of day",
+    "belowHorizon": "Below horizon",
+    "dialLabel": "Window facing heading",
+    "scheduleTitle": "Direct window sunlight",
+    "westZoneLabel": "Afternoon west sun",
+    "cityTaipei": "Taipei",
+    "cityTaichung": "Taichung",
+    "cityKaohsiung": "Kaohsiung",
+    "cityCustom": "Custom",
+    "latLabel": "Latitude",
+    "lngLabel": "Longitude",
+    "applyBtn": "Apply",
+    "sensorStart": "Live compass",
+    "sensorStop": "Stop sensor",
+    "shareBtn": "Share",
+    "steelGuard": "Indoor steel rebar can skew phone magnetometers. Drag the brass dial manually to fine-tune the heading.",
+    "prefsTitle": "Preferences",
+    "windowWidthLabel": "Window opening angle",
+    "horizonLabel": "Obstacle horizon cutoff",
+    "declLabel": "Magnetic declination (°)",
+    "declHint": "Set to about -4.5° in Taiwan for magnetic-to-true north correction when using the live sensor.",
+    "guideReadTitle": "Reading the arcs",
+    "guideReadBody": "Stand facing the window so the top lubber mark points outside. Colored arcs show the sun path for Summer Solstice, Equinox, and Winter Solstice. Bold sunlit segments shine directly into your window.",
+    "guideSensorTitle": "Sensor & manual override",
+    "guideSensorBody": "iOS Safari requests motion permission once. Reinforced concrete and elevators distort compass sensors indoors; drag the brass dial or tap −5° / +5° anytime.",
+    "guidePrivacyTitle": "Offline & privacy",
+    "guidePrivacyBody": "All solar calculations run locally with zero uploads. Shared links keep heading and coordinates after # in the URL fragment, never sent to a server.",
+    "seasonSummer": "Summer Solstice",
+    "seasonEquinox": "Equinox",
+    "seasonWinter": "Winter Solstice",
+    "noDirectSun": "No direct sun",
+    "westNone": "No west sun glare",
+    "westMild": "Mild west sun",
+    "westStrong": "Strong west sun",
+    "westPeakLabel": "Peak afternoon",
+    "westClearDetail": "Direct afternoon sun avoids this window.",
+    "sensorUnsupported": "No compass sensor available on this device. Drag the brass dial manually.",
+    "sensorDenied": "Compass permission denied. Drag the brass dial manually.",
+    "sensorActiveHint": "Live sensor active — move away from steel frames or drag dial to override.",
+    "invalidCoords": "Enter valid latitude and longitude.",
+    "coordsApplied": "Location updated",
+    "copiedLink": "Link copied",
+    "copyFallback": "Copy the URL from the address bar",
+    "dirN": "N", "dirNE": "NE", "dirE": "E", "dirSE": "SE", "dirS": "S", "dirSW": "SW", "dirW": "W", "dirNW": "NW",
+    "dirNShort": "N", "dirNEShort": "NE", "dirEShort": "E", "dirSEShort": "SE", "dirSShort": "S", "dirSWShort": "SW", "dirWShort": "W", "dirNWShort": "NW"
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "appName": "看房採光羅盤",
+    "moreApps": "查看 TaiOne 的其他應用程式 ↗",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "feedback": "回報問題／建議／敲碗",
+    "clear": "清除",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "errorNotice": "發生未預期的錯誤。",
+    "errorReset": "重設設定",
+    "dragHint": "手動拖曳黃銅羅盤，微調窗戶朝向",
+    "timeOfDay": "模擬時刻",
+    "belowHorizon": "地平線以下",
+    "dialLabel": "窗戶朝向角度",
+    "scheduleTitle": "直射進光時段",
+    "westZoneLabel": "午後西曬區間",
+    "cityTaipei": "台北",
+    "cityTaichung": "台中",
+    "cityKaohsiung": "高雄",
+    "cityCustom": "手動",
+    "latLabel": "緯度",
+    "lngLabel": "經度",
+    "applyBtn": "套用",
+    "sensorStart": "感測朝向",
+    "sensorStop": "停止感測",
+    "shareBtn": "分享",
+    "steelGuard": "室內鋼筋與電梯易干擾磁力計；可隨時手動拖曳羅盤微調朝向。",
+    "prefsTitle": "偏好設定",
+    "windowWidthLabel": "窗面採光張角",
+    "horizonLabel": "鄰棟遮擋仰角",
+    "declLabel": "磁偏角校正 (°)",
+    "declHint": "台灣磁北約偏西 4.5°，使用即時羅盤感測時可輸入 -4.5 修正為真北。",
+    "guideReadTitle": "看懂日照軌跡",
+    "guideReadBody": "站在室內面對窗戶，讓頂端紅色準星朝向窗外。盤面三條弧線依序為夏至、春／秋分與冬至的太陽路徑，加粗實線段即為陽光直射進窗的時段。",
+    "guideSensorTitle": "感測器與手動微調",
+    "guideSensorBody": "iOS Safari 首次啟動需允許動作權限。鋼筋混凝土與窗框金屬常讓手機羅盤偏移，建議搭配地圖方位，用手指拖曳盤面或點 −5° / +5° 校正。",
+    "guidePrivacyTitle": "離線與隱私",
+    "guidePrivacyBody": "所有天文公式均在本機離線運算、零資料上傳。分享連結僅把朝向與座標放在網址 # 片段內，不會傳送到任何伺服器。",
+    "seasonSummer": "夏至",
+    "seasonEquinox": "春／秋分",
+    "seasonWinter": "冬至",
+    "noDirectSun": "無直射",
+    "westNone": "無明顯西曬",
+    "westMild": "輕微西曬",
+    "westStrong": "明顯西曬",
+    "westPeakLabel": "最強西曬時段",
+    "westClearDetail": "午後太陽角度避開此窗面。",
+    "sensorUnsupported": "此裝置無可用羅盤感測器，請直接拖曳黃銅盤面。",
+    "sensorDenied": "未取得羅盤感測權限，請手動拖曳盤面。",
+    "sensorActiveHint": "即時感測中——請遠離金屬窗框，或隨時拖曳盤面手動微調。",
+    "invalidCoords": "請輸入有效的經緯度數值。",
+    "coordsApplied": "已更新座標位置",
+    "copiedLink": "已複製分享連結",
+    "copyFallback": "請直接複製網址列連結",
+    "dirN": "北", "dirNE": "東北", "dirE": "東", "dirSE": "東南", "dirS": "南", "dirSW": "西南", "dirW": "西", "dirNW": "西北",
+    "dirNShort": "北", "dirNEShort": "東北", "dirEShort": "東", "dirSEShort": "東南", "dirSShort": "南", "dirSWShort": "西南", "dirWShort": "西", "dirNWShort": "西北"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "appName": "看房采光罗盘",
+    "moreApps": "查看 TaiOne 的其他应用 ↗",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "feedback": "反馈问题／建议／许愿",
+    "clear": "清除",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "errorNotice": "发生未预期的错误。",
+    "errorReset": "重置设置",
+    "dragHint": "手动拖动黄铜罗盘，微调窗户朝向",
+    "timeOfDay": "模拟时刻",
+    "belowHorizon": "地平线以下",
+    "dialLabel": "窗户朝向角度",
+    "scheduleTitle": "直射进光时段",
+    "westZoneLabel": "午后西晒区间",
+    "cityTaipei": "台北",
+    "cityTaichung": "台中",
+    "cityKaohsiung": "高雄",
+    "cityCustom": "手动",
+    "latLabel": "纬度",
+    "lngLabel": "经度",
+    "applyBtn": "应用",
+    "sensorStart": "传感朝向",
+    "sensorStop": "停止传感",
+    "shareBtn": "分享",
+    "steelGuard": "室内钢筋易干扰磁力计，可随时手动拖动罗盘微调朝向。",
+    "prefsTitle": "偏好设置",
+    "windowWidthLabel": "窗面采光张角",
+    "horizonLabel": "邻楼遮挡仰角",
+    "declLabel": "磁偏角校正 (°)",
+    "declHint": "使用实时罗盘时，可输入当地磁偏角（如 -4.5）修正为真北。",
+    "guideReadTitle": "看懂日照轨迹",
+    "guideReadBody": "面对窗户站立，让顶部准星朝向窗外。三条弧线分别代表夏至、春/秋分与冬至的太阳路径，加粗段为直射进窗时段。",
+    "guideSensorTitle": "传感器与手动微调",
+    "guideSensorBody": "iOS Safari 首次启用需允许动作权限。室内钢筋会干扰磁力计，请随时拖动盘面或点击 −5° / +5° 校正。",
+    "guidePrivacyTitle": "离线与隐私",
+    "guidePrivacyBody": "所有天文计算均在本地离线完成，零上传。分享链接仅将朝向与坐标放入 # 片段中。",
+    "seasonSummer": "夏至",
+    "seasonEquinox": "春/秋分",
+    "seasonWinter": "冬至",
+    "noDirectSun": "无直射",
+    "westNone": "无明显西晒",
+    "westMild": "轻微西晒",
+    "westStrong": "明显西晒",
+    "westPeakLabel": "最强西晒时段",
+    "westClearDetail": "午后阳光避开此窗面。",
+    "sensorUnsupported": "此设备无可用罗盘传感器，请手动拖动盘面。",
+    "sensorDenied": "未获得罗盘权限，请手动拖动盘面。",
+    "sensorActiveHint": "实时传感中——请远离金属窗框或手动拖动校正。",
+    "invalidCoords": "请输入有效的经纬度。",
+    "coordsApplied": "已更新坐标",
+    "copiedLink": "已复制分享链接",
+    "copyFallback": "请直接复制地址栏链接",
+    "dirN": "北", "dirNE": "东北", "dirE": "东", "dirSE": "东南", "dirS": "南", "dirSW": "西南", "dirW": "西", "dirNW": "西北",
+    "dirNShort": "北", "dirNEShort": "东北", "dirEShort": "东", "dirSEShort": "东南", "dirSShort": "南", "dirSWShort": "西南", "dirWShort": "西", "dirNWShort": "西北"
+  },
+  "ja": {
+    "name": "日本語",
+    "appName": "日照コンパス",
+    "moreApps": "TaiOne のほかのアプリを見る ↗",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "feedback": "不具合報告・ご提案・リクエスト",
+    "clear": "クリア",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "errorNotice": "エラーが発生しました。",
+    "errorReset": "設定をリセット",
+    "dragHint": "真鍮の盤面をドラッグして窓の方角に合わせます",
+    "timeOfDay": "時刻シミュレーション",
+    "belowHorizon": "地平線下",
+    "dialLabel": "窓の向き",
+    "scheduleTitle": "直射日光の時間帯",
+    "westZoneLabel": "西日の時間帯",
+    "cityTaipei": "台北",
+    "cityTaichung": "台中",
+    "cityKaohsiung": "高雄",
+    "cityCustom": "手動",
+    "latLabel": "緯度",
+    "lngLabel": "経度",
+    "applyBtn": "適用",
+    "sensorStart": "方位センサー",
+    "sensorStop": "センサー停止",
+    "shareBtn": "共有",
+    "steelGuard": "室内の鉄筋で磁気がずれることがあります。盤面を手動ドラッグして調整してください。",
+    "prefsTitle": "設定",
+    "windowWidthLabel": "窓の開口角",
+    "horizonLabel": "周囲の遮蔽仰角",
+    "declLabel": "磁気偏角 (°)",
+    "declHint": "センサー利用時、真北へ合わせる偏角を入力します（台湾は約 -4.5°）。",
+    "guideReadTitle": "太陽軌道の見方",
+    "guideReadBody": "窓に正対して上部の目印を外に向けます。夏至・春分/秋分・冬至の軌道の太い区間が窓へ直射する時間帯です。",
+    "guideSensorTitle": "センサーと手動調整",
+    "guideSensorBody": "iOS Safari では初回のみ動作権限を許可します。鉄筋の影響がある場合は盤面ドラッグや −5° / +5° で補正してください。",
+    "guidePrivacyTitle": "オフラインとプライバシー",
+    "guidePrivacyBody": "計算はすべて端末内で完結し送信しません。共有リンクの向きと座標は # 以降のみに保持されます。",
+    "seasonSummer": "夏至",
+    "seasonEquinox": "春分・秋分",
+    "seasonWinter": "冬至",
+    "noDirectSun": "直射なし",
+    "westNone": "西日はほぼなし",
+    "westMild": "やや西日あり",
+    "westStrong": "強い西日",
+    "westPeakLabel": "西日ピーク",
+    "westClearDetail": "午後の強い西日は入りません。",
+    "sensorUnsupported": "この端末では方位センサーを使えません。手動で盤面を回してください。",
+    "sensorDenied": "センサー許可が得られませんでした。手動で調整してください。",
+    "sensorActiveHint": "センサー稼働中。金属枠から離すか手動で微調整できます。",
+    "invalidCoords": "有効な緯度・経度を入力してください。",
+    "coordsApplied": "位置を更新しました",
+    "copiedLink": "リンクをコピーしました",
+    "copyFallback": "アドレスバーの URL をコピーしてください",
+    "dirN": "北", "dirNE": "北東", "dirE": "東", "dirSE": "南東", "dirS": "南", "dirSW": "南西", "dirW": "西", "dirNW": "北西",
+    "dirNShort": "北", "dirNEShort": "北東", "dirEShort": "東", "dirSEShort": "南東", "dirSShort": "南", "dirSWShort": "南西", "dirWShort": "西", "dirNWShort": "北西"
+  },
+  "ko": {
+    "name": "한국어",
+    "appName": "채광 나침반",
+    "moreApps": "TaiOne의 다른 앱 보기 ↗",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청",
+    "clear": "초기화",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "errorNotice": "오류가 발생했습니다.",
+    "errorReset": "설정 초기화",
+    "dragHint": "황동 나침반을 드래그해 창문 방향을 맞추세요",
+    "timeOfDay": "시간 시뮬레이션",
+    "belowHorizon": "지평선 아래",
+    "dialLabel": "창문 방향",
+    "scheduleTitle": "직사광선 유입 시간",
+    "westZoneLabel": "오후 서향 일조",
+    "cityTaipei": "타이베이",
+    "cityTaichung": "타이중",
+    "cityKaohsiung": "가오슝",
+    "cityCustom": "직접",
+    "latLabel": "위도",
+    "lngLabel": "경도",
+    "applyBtn": "적용",
+    "sensorStart": "나침반 센서",
+    "sensorStop": "센서 중지",
+    "shareBtn": "공유",
+    "steelGuard": "실내 철근이 센서를 왜곡할 수 있습니다. 황동 다이얼을 직접 돌려 보정하세요.",
+    "prefsTitle": "설정",
+    "windowWidthLabel": "창문 개방 각도",
+    "horizonLabel": "주변 가림 고도각",
+    "declLabel": "자편각 보정 (°)",
+    "declHint": "센서 사용 시 진북 보정값을 입력하세요(대만 약 -4.5°).",
+    "guideReadTitle": "태양 궤적 읽기",
+    "guideReadBody": "창문을 보고 서서 상단 눈금을 바깥쪽으로 향하게 합니다. 하지·춘분/추분·동지 궤적의 굵은 구간이 창으로 직사광이 드는 시간입니다.",
+    "guideSensorTitle": "센서 및 수동 보정",
+    "guideSensorBody": "iOS Safari는 처음 한 번 동작 권한을 요청합니다. 철근 간섭 시 다이얼 드래그나 −5° / +5° 버튼을 사용하세요.",
+    "guidePrivacyTitle": "오프라인 및 개인정보",
+    "guidePrivacyBody": "모든 계산은 기기 내에서 오프라인으로 처리되며 업로드되지 않습니다. 공유 링크 정보는 # 뒤에만 담깁니다.",
+    "seasonSummer": "하지",
+    "seasonEquinox": "춘·추분",
+    "seasonWinter": "동지",
+    "noDirectSun": "직사광 없음",
+    "westNone": "서향 일조 없음",
+    "westMild": "약한 서향 일조",
+    "westStrong": "강한 서향 일조",
+    "westPeakLabel": "주요 서향 시간",
+    "westClearDetail": "오후 서향 햇빛이 이 창을 비껴갑니다.",
+    "sensorUnsupported": "이 기기에서는 센서를 사용할 수 없습니다. 직접 드래그하세요.",
+    "sensorDenied": "센서 권한이 거부되었습니다. 직접 드래그하세요.",
+    "sensorActiveHint": "센서 활성 중 — 금속 창틀을 피하거나 직접 드래그하세요.",
+    "invalidCoords": "올바른 위도·경도를 입력하세요.",
+    "coordsApplied": "위치가 업데이트됨",
+    "copiedLink": "링크 복사됨",
+    "copyFallback": "주소창 URL을 복사하세요",
+    "dirN": "북", "dirNE": "북동", "dirE": "동", "dirSE": "남동", "dirS": "남", "dirSW": "남서", "dirW": "서", "dirNW": "북서",
+    "dirNShort": "북", "dirNEShort": "북동", "dirEShort": "동", "dirSEShort": "남동", "dirSShort": "남", "dirSWShort": "남서", "dirWShort": "서", "dirNWShort": "북서"
+  },
+  "es": {
+    "name": "Español",
+    "appName": "Brújula Solar",
+    "moreApps": "Más apps de TaiOne ↗",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "feedback": "Reportar problema / sugerencia / idea",
+    "clear": "Borrar",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "errorNotice": "Algo salió mal.",
+    "errorReset": "Restablecer",
+    "dragHint": "Arrastra el dial de latón para orientar la ventana",
+    "timeOfDay": "Hora del día",
+    "belowHorizon": "Bajo el horizonte",
+    "dialLabel": "Orientación de la ventana",
+    "scheduleTitle": "Sol directo en la ventana",
+    "westZoneLabel": "Sol de tarde (oeste)",
+    "cityTaipei": "Taipéi",
+    "cityTaichung": "Taichung",
+    "cityKaohsiung": "Kaohsiung",
+    "cityCustom": "Manual",
+    "latLabel": "Latitud",
+    "lngLabel": "Longitud",
+    "applyBtn": "Aplicar",
+    "sensorStart": "Brújula viva",
+    "sensorStop": "Detener sensor",
+    "shareBtn": "Compartir",
+    "steelGuard": "El acero interior puede desviar la brújula del teléfono. Arrastra el dial manualmente.",
+    "prefsTitle": "Preferencias",
+    "windowWidthLabel": "Ángulo de la ventana",
+    "horizonLabel": "Elevación de obstáculos",
+    "declLabel": "Declinación magnética (°)",
+    "declHint": "Ajusta al norte verdadero (en Taiwán aprox. -4.5°).",
+    "guideReadTitle": "Cómo leer los arcos",
+    "guideReadBody": "Mira hacia la ventana con la marca superior hacia afuera. Los arcos muestran solsticio de verano, equinoccio y solsticio de invierno.",
+    "guideSensorTitle": "Sensor y ajuste manual",
+    "guideSensorBody": "iOS Safari pide permiso la primera vez. Arrastra el dial o pulsa −5° / +5° si el hormigón altera el sensor.",
+    "guidePrivacyTitle": "Sin conexión y privacidad",
+    "guidePrivacyBody": "Todo se calcula localmente sin subir datos. Los enlaces compartidos guardan datos tras #.",
+    "seasonSummer": "Solsticio verano",
+    "seasonEquinox": "Equinoccio",
+    "seasonWinter": "Solsticio invierno",
+    "noDirectSun": "Sin sol directo",
+    "westNone": "Sin sol fuerte de oeste",
+    "westMild": "Sol de oeste leve",
+    "westStrong": "Sol de oeste intenso",
+    "westPeakLabel": "Pico de tarde",
+    "westClearDetail": "El sol intenso de la tarde evita esta ventana.",
+    "sensorUnsupported": "Sin sensor disponible. Arrastra el dial manualmente.",
+    "sensorDenied": "Permiso denegado. Arrastra el dial manualmente.",
+    "sensorActiveHint": "Sensor activo: aléjate de marcos metálicos o ajusta a mano.",
+    "invalidCoords": "Introduce coordenadas válidas.",
+    "coordsApplied": "Ubicación actualizada",
+    "copiedLink": "Enlace copiado",
+    "copyFallback": "Copia la URL desde la barra",
+    "dirN": "N", "dirNE": "NE", "dirE": "E", "dirSE": "SE", "dirS": "S", "dirSW": "SO", "dirW": "O", "dirNW": "NO",
+    "dirNShort": "N", "dirNEShort": "NE", "dirEShort": "E", "dirSEShort": "SE", "dirSShort": "S", "dirSWShort": "SO", "dirWShort": "O", "dirNWShort": "NO"
+  },
+  "pt": {
+    "name": "Português",
+    "appName": "Bússola Solar",
+    "moreApps": "Mais apps de TaiOne ↗",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "feedback": "Relatar problema / sugestão / ideia",
+    "clear": "Limpar",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "errorNotice": "Ocorreu um erro.",
+    "errorReset": "Redefinir",
+    "dragHint": "Arraste o mostrador de latão para alinhar à janela",
+    "timeOfDay": "Hora do dia",
+    "belowHorizon": "Abaixo do horizonte",
+    "dialLabel": "Orientação da janela",
+    "scheduleTitle": "Sol direto na janela",
+    "westZoneLabel": "Sol da tarde (oeste)",
+    "cityTaipei": "Taipé",
+    "cityTaichung": "Taichung",
+    "cityKaohsiung": "Kaohsiung",
+    "cityCustom": "Manual",
+    "latLabel": "Latitude",
+    "lngLabel": "Longitude",
+    "applyBtn": "Aplicar",
+    "sensorStart": "Sensor ao vivo",
+    "sensorStop": "Parar sensor",
+    "shareBtn": "Compartilhar",
+    "steelGuard": "Estruturas metálicas internas desviam a bússola. Arraste o mostrador manualmente.",
+    "prefsTitle": "Preferências",
+    "windowWidthLabel": "Ângulo da janela",
+    "horizonLabel": "Ângulo de obstáculos",
+    "declLabel": "Declinação magnética (°)",
+    "declHint": "Ajuste para o norte verdadeiro (cerca de -4.5° em Taiwan).",
+    "guideReadTitle": "Lendo os arcos",
+    "guideReadBody": "Fique de frente para a janela com a marca superior voltada para fora. Os trechos mais grossos indicam sol direto.",
+    "guideSensorTitle": "Sensor e ajuste manual",
+    "guideSensorBody": "O iOS Safari solicita permissão uma vez. Arraste o mostrador ou toque em −5° / +5° para corrigir interferências.",
+    "guidePrivacyTitle": "Offline e privacidade",
+    "guidePrivacyBody": "Todos os cálculos rodam localmente sem envio de dados. Links compartilhados usam apenas o fragmento #.",
+    "seasonSummer": "Solstício verão",
+    "seasonEquinox": "Equinócio",
+    "seasonWinter": "Solstício inverno",
+    "noDirectSun": "Sem sol direto",
+    "westNone": "Sem sol forte a oeste",
+    "westMild": "Sol oeste leve",
+    "westStrong": "Sol oeste forte",
+    "westPeakLabel": "Pico à tarde",
+    "westClearDetail": "O sol forte da tarde não atinge esta janela.",
+    "sensorUnsupported": "Sensor indisponível. Arraste o mostrador manualmente.",
+    "sensorDenied": "Permissão negada. Arraste manualmente.",
+    "sensorActiveHint": "Sensor ativo — afaste-se de metais ou ajuste manualmente.",
+    "invalidCoords": "Informe coordenadas válidas.",
+    "coordsApplied": "Local atualizado",
+    "copiedLink": "Link copiado",
+    "copyFallback": "Copie o URL da barra",
+    "dirN": "N", "dirNE": "NE", "dirE": "L", "dirSE": "SE", "dirS": "S", "dirSW": "SO", "dirW": "O", "dirNW": "NO",
+    "dirNShort": "N", "dirNEShort": "NE", "dirEShort": "L", "dirSEShort": "SE", "dirSShort": "S", "dirSWShort": "SO", "dirWShort": "O", "dirNWShort": "NO"
+  },
+  "fr": {
+    "name": "Français",
+    "appName": "Boussole Solaire",
+    "moreApps": "Autres apps de TaiOne ↗",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "clear": "Effacer",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "errorNotice": "Une erreur est survenue.",
+    "errorReset": "Réinitialiser",
+    "dragHint": "Faites glisser le cadran en laiton face à la fenêtre",
+    "timeOfDay": "Heure",
+    "belowHorizon": "Sous l’horizon",
+    "dialLabel": "Orientation de la fenêtre",
+    "scheduleTitle": "Soleil direct par la fenêtre",
+    "westZoneLabel": "Soleil couchant (ouest)",
+    "cityTaipei": "Taipei",
+    "cityTaichung": "Taichung",
+    "cityKaohsiung": "Kaohsiung",
+    "cityCustom": "Manuel",
+    "latLabel": "Latitude",
+    "lngLabel": "Longitude",
+    "applyBtn": "Appliquer",
+    "sensorStart": "Capteur actif",
+    "sensorStop": "Arrêter capteur",
+    "shareBtn": "Partager",
+    "steelGuard": "L’acier intérieur peut fausser la boussole. Tournez le cadran manuellement.",
+    "prefsTitle": "Préférences",
+    "windowWidthLabel": "Ouverture de la fenêtre",
+    "horizonLabel": "Angle d’obstacle",
+    "declLabel": "Déclinaison magnétique (°)",
+    "declHint": "Correction vers le nord géographique (env. -4.5° à Taïwan).",
+    "guideReadTitle": "Lire les courbes",
+    "guideReadBody": "Face à la fenêtre, repère en haut vers l’extérieur. Les segments épais indiquent le soleil direct.",
+    "guideSensorTitle": "Capteur et réglage manuel",
+    "guideSensorBody": "iOS Safari demande l’autorisation une fois. Ajustez à la main ou avec −5° / +5° si besoin.",
+    "guidePrivacyTitle": "Hors ligne et confidentialité",
+    "guidePrivacyBody": "Tous les calculs restent locaux, sans envoi de données. Les liens utilisent uniquement le fragment #.",
+    "seasonSummer": "Solstice d’été",
+    "seasonEquinox": "Équinoxe",
+    "seasonWinter": "Solstice d’hiver",
+    "noDirectSun": "Aucun soleil direct",
+    "westNone": "Pas de soleil ouest fort",
+    "westMild": "Soleil ouest modéré",
+    "westStrong": "Fort soleil d’ouest",
+    "westPeakLabel": "Pic d’après-midi",
+    "westClearDetail": "Le fort soleil d’après-midi évite cette fenêtre.",
+    "sensorUnsupported": "Capteur indisponible. Tournez le cadran manuellement.",
+    "sensorDenied": "Autorisation refusée. Ajustez manuellement.",
+    "sensorActiveHint": "Capteur actif — éloignez-vous des cadres métalliques.",
+    "invalidCoords": "Entrez des coordonnées valides.",
+    "coordsApplied": "Position mise à jour",
+    "copiedLink": "Lien copié",
+    "copyFallback": "Copiez l’URL depuis la barre",
+    "dirN": "N", "dirNE": "NE", "dirE": "E", "dirSE": "SE", "dirS": "S", "dirSW": "SO", "dirW": "O", "dirNW": "NO",
+    "dirNShort": "N", "dirNEShort": "NE", "dirEShort": "E", "dirSEShort": "SE", "dirSShort": "S", "dirSWShort": "SO", "dirWShort": "O", "dirNWShort": "NO"
+  },
+  "de": {
+    "name": "Deutsch",
+    "appName": "Sonnenkompass",
+    "moreApps": "Weitere Apps von TaiOne ↗",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
+    "clear": "Löschen",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "errorNotice": "Ein Fehler ist aufgetreten.",
+    "errorReset": "Zurücksetzen",
+    "dragHint": "Messingzifferblatt ziehen, um das Fenster auszurichten",
+    "timeOfDay": "Uhrzeit",
+    "belowHorizon": "Unter Horizont",
+    "dialLabel": "Fensterausrichtung",
+    "scheduleTitle": "Direkte Sonneneinstrahlung",
+    "westZoneLabel": "Nachmittags-Westsonne",
+    "cityTaipei": "Taipeh",
+    "cityTaichung": "Taichung",
+    "cityKaohsiung": "Kaohsiung",
+    "cityCustom": "Manuell",
+    "latLabel": "Breitengrad",
+    "lngLabel": "Längengrad",
+    "applyBtn": "Anwenden",
+    "sensorStart": "Live-Kompass",
+    "sensorStop": "Sensor stoppen",
+    "shareBtn": "Teilen",
+    "steelGuard": "Bewehrungsstahl in Wänden kann den Sensor stören. Drehe das Zifferblatt manuell.",
+    "prefsTitle": "Einstellungen",
+    "windowWidthLabel": "Fensteröffnungswinkel",
+    "horizonLabel": "Hindernishorizont",
+    "declLabel": "Missweisung (°)",
+    "declHint": "Korrektur auf Geografisch Nord (in Taiwan ca. -4.5°).",
+    "guideReadTitle": "Sonnenbögen lesen",
+    "guideReadBody": "Mit der oberen Markierung nach außen ans Fenster stellen. Dicke Abschnitte treffen direkt durchs Fenster.",
+    "guideSensorTitle": "Sensor & manuelle Korrektur",
+    "guideSensorBody": "iOS Safari fragt einmal nach Berechtigung. Bei Störungen manuell ziehen oder −5° / +5° tippen.",
+    "guidePrivacyTitle": "Offline & Datenschutz",
+    "guidePrivacyBody": "Alle Berechnungen laufen lokal ohne Upload. Geteilte Links nutzen nur das #-Fragment.",
+    "seasonSummer": "Sommersonnenwende",
+    "seasonEquinox": "Tagundnachtgleiche",
+    "seasonWinter": "Wintersonnenwende",
+    "noDirectSun": "Keine Direkt­sonne",
+    "westNone": "Keine Westsonne",
+    "westMild": "Leichte Westsonne",
+    "westStrong": "Starke Westsonne",
+    "westPeakLabel": "Spitze nachmittags",
+    "westClearDetail": "Starke Nachmittagssonne meidet dieses Fenster.",
+    "sensorUnsupported": "Kein Kompasssensor verfügbar. Manuell drehen.",
+    "sensorDenied": "Berechtigung verweigert. Manuell drehen.",
+    "sensorActiveHint": "Sensor aktiv — fern von Metallrahmen halten.",
+    "invalidCoords": "Gültige Koordinaten eingeben.",
+    "coordsApplied": "Standort aktualisiert",
+    "copiedLink": "Link kopiert",
+    "copyFallback": "URL aus der Adressleiste kopieren",
+    "dirN": "N", "dirNE": "NO", "dirE": "O", "dirSE": "SO", "dirS": "S", "dirSW": "SW", "dirW": "W", "dirNW": "NW",
+    "dirNShort": "N", "dirNEShort": "NO", "dirEShort": "O", "dirSEShort": "SO", "dirSShort": "S", "dirSWShort": "SW", "dirWShort": "W", "dirNWShort": "NW"
+  },
+  "it": {
+    "name": "Italiano",
+    "appName": "Bussola Solare",
+    "moreApps": "Altre app di TaiOne ↗",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "feedback": "Segnala problema / suggerimento / idea",
+    "clear": "Azzera",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "errorNotice": "Si è verificato un errore.",
+    "errorReset": "Ripristina",
+    "dragHint": "Trascina il quadrante in ottone verso la finestra",
+    "timeOfDay": "Ora del giorno",
+    "belowHorizon": "Sotto l’orizzonte",
+    "dialLabel": "Orientamento finestra",
+    "scheduleTitle": "Sole diretto alla finestra",
+    "westZoneLabel": "Sole pomeridiano (ovest)",
+    "cityTaipei": "Taipei",
+    "cityTaichung": "Taichung",
+    "cityKaohsiung": "Kaohsiung",
+    "cityCustom": "Manuale",
+    "latLabel": "Latitudine",
+    "lngLabel": "Longitudine",
+    "applyBtn": "Applica",
+    "sensorStart": "Bussola live",
+    "sensorStop": "Ferma sensore",
+    "shareBtn": "Condividi",
+    "steelGuard": "Il ferro nei muri può alterare il sensore. Regola il quadrante a mano.",
+    "prefsTitle": "Preferenze",
+    "windowWidthLabel": "Angolo apertura finestra",
+    "horizonLabel": "Angolo ostacoli",
+    "declLabel": "Declinazione magnetica (°)",
+    "declHint": "Correzione al nord vero (circa -4.5° a Taiwan).",
+    "guideReadTitle": "Leggere gli archi",
+    "guideReadBody": "Rivolgi l’indice superiore verso l’esterno. I tratti spessi indicano il sole diretto in finestra.",
+    "guideSensorTitle": "Sensore e regolazione",
+    "guideSensorBody": "iOS Safari chiede il permesso una volta. Usa −5° / +5° o il trascinamento in caso di interferenze.",
+    "guidePrivacyTitle": "Offline e privacy",
+    "guidePrivacyBody": "Calcoli locali senza invio dati. I link condivisi salvano i parametri dopo #.",
+    "seasonSummer": "Solstizio estate",
+    "seasonEquinox": "Equinozio",
+    "seasonWinter": "Solstizio inverno",
+    "noDirectSun": "Nessun sole diretto",
+    "westNone": "Nessun sole ovest forte",
+    "westMild": "Sole ovest lieve",
+    "westStrong": "Sole ovest intenso",
+    "westPeakLabel": "Picco pomeridiano",
+    "westClearDetail": "Il sole forte del pomeriggio evita questa finestra.",
+    "sensorUnsupported": "Sensore non disponibile. Regola a mano.",
+    "sensorDenied": "Permesso negato. Regola a mano.",
+    "sensorActiveHint": "Sensore attivo — allontanati da infissi metallici.",
+    "invalidCoords": "Inserisci coordinate valide.",
+    "coordsApplied": "Posizione aggiornata",
+    "copiedLink": "Link copiato",
+    "copyFallback": "Copia l’URL dalla barra",
+    "dirN": "N", "dirNE": "NE", "dirE": "E", "dirSE": "SE", "dirS": "S", "dirSW": "SO", "dirW": "O", "dirNW": "NO",
+    "dirNShort": "N", "dirNEShort": "NE", "dirEShort": "E", "dirSEShort": "SE", "dirSShort": "S", "dirSWShort": "SO", "dirWShort": "O", "dirNWShort": "NO"
+  },
+  "ru": {
+    "name": "Русский",
+    "appName": "Солнечный компас",
+    "moreApps": "Другие приложения TaiOne ↗",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "feedback": "Сообщить о проблеме / идея / пожелание",
+    "clear": "Сброс",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "errorNotice": "Произошла ошибка.",
+    "errorReset": "Сбросить",
+    "dragHint": "Вращайте латунный диск по направлению окна",
+    "timeOfDay": "Время суток",
+    "belowHorizon": "Ниже горизонта",
+    "dialLabel": "Направление окна",
+    "scheduleTitle": "Прямой солнечный свет",
+    "westZoneLabel": "Западное солнце днём",
+    "cityTaipei": "Тайбэй",
+    "cityTaichung": "Тайчжун",
+    "cityKaohsiung": "Гаосюн",
+    "cityCustom": "Вручную",
+    "latLabel": "Широта",
+    "lngLabel": "Долгота",
+    "applyBtn": "Применить",
+    "sensorStart": "Живой компас",
+    "sensorStop": "Стоп сенсор",
+    "shareBtn": "Поделиться",
+    "steelGuard": "Арматура в стенах искажает датчик. Подкрутите диск вручную.",
+    "prefsTitle": "Настройки",
+    "windowWidthLabel": "Угол раскрытия окна",
+    "horizonLabel": "Угол препятствий",
+    "declLabel": "Магнитное склонение (°)",
+    "declHint": "Поправка к истинному северу (около -4.5° на Тайване).",
+    "guideReadTitle": "Чтение дуг",
+    "guideReadBody": "Направьте верхнюю метку на улицу. Жирные участки дуг показывают прямой свет в окно.",
+    "guideSensorTitle": "Датчик и ручная правка",
+    "guideSensorBody": "iOS Safari запрашивает доступ один раз. При помехах вращайте диск или жмите −5° / +5°.",
+    "guidePrivacyTitle": "Офлайн и приватность",
+    "guidePrivacyBody": "Все расчёты выполняются локально без отправки данных. Ссылки хранят параметры после #.",
+    "seasonSummer": "Летнее солнцест.",
+    "seasonEquinox": "Равноденствие",
+    "seasonWinter": "Зимнее солнцест.",
+    "noDirectSun": "Нет прямого света",
+    "westNone": "Нет западного солнца",
+    "westMild": "Слабое западное солнце",
+    "westStrong": "Сильное западное солнце",
+    "westPeakLabel": "Пик днём",
+    "westClearDetail": "Послеполуденное солнце не светит в это окно.",
+    "sensorUnsupported": "Датчик компаса недоступен. Вращайте диск вручную.",
+    "sensorDenied": "Доступ отклонён. Вращайте вручную.",
+    "sensorActiveHint": "Датчик активен — держите подальше от металла.",
+    "invalidCoords": "Введите корректные координаты.",
+    "coordsApplied": "Координаты обновлены",
+    "copiedLink": "Ссылка скопирована",
+    "copyFallback": "Скопируйте URL из адресной строки",
+    "dirN": "С", "dirNE": "СВ", "dirE": "В", "dirSE": "ЮВ", "dirS": "Ю", "dirSW": "ЮЗ", "dirW": "З", "dirNW": "СЗ",
+    "dirNShort": "С", "dirNEShort": "СВ", "dirEShort": "В", "dirSEShort": "ЮВ", "dirSShort": "Ю", "dirSWShort": "ЮЗ", "dirWShort": "З", "dirNWShort": "СЗ"
+  },
+  "tr": {
+    "name": "Türkçe",
+    "appName": "Güneş Pusulası",
+    "moreApps": "TaiOne’ın diğer uygulamaları ↗",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği",
+    "clear": "Sıfırla",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "errorNotice": "Bir hata oluştu.",
+    "errorReset": "Sıfırla",
+    "dragHint": "Pencere yönü için pirinç kadranı sürükleyin",
+    "timeOfDay": "Saat",
+    "belowHorizon": "Ufuk altında",
+    "dialLabel": "Pencere yönü",
+    "scheduleTitle": "Doğrudan güneş ışığı",
+    "westZoneLabel": "Öğleden sonra batı güneşi",
+    "cityTaipei": "Taipei",
+    "cityTaichung": "Taichung",
+    "cityKaohsiung": "Kaohsiung",
+    "cityCustom": "Manuel",
+    "latLabel": "Enlem",
+    "lngLabel": "Boylam",
+    "applyBtn": "Uygula",
+    "sensorStart": "Canlı pusula",
+    "sensorStop": "Sensörü durdur",
+    "shareBtn": "Paylaş",
+    "steelGuard": "İç mekân çelik donatısı pusulayı saptırabilir. Kadranı elle sürükleyin.",
+    "prefsTitle": "Tercihler",
+    "windowWidthLabel": "Pencere açıklık açısı",
+    "horizonLabel": "Engel ufuk açısı",
+    "declLabel": "Manyetik sapma (°)",
+    "declHint": "Gerçek kuzey düzeltmesi (Tayvan’da yaklaşık -4.5°).",
+    "guideReadTitle": "Yayları okuma",
+    "guideReadBody": "Üst işaret dışarı bakacak şekilde pencereye dönün. Kalın bölümler pencereye giren doğrudan güneşi gösterir.",
+    "guideSensorTitle": "Sensör ve manuel ayar",
+    "guideSensorBody": "iOS Safari bir kez izin ister. Sapma olursa kadranı sürükleyin veya −5° / +5° tuşlarını kullanın.",
+    "guidePrivacyTitle": "Çevrimdışı ve gizlilik",
+    "guidePrivacyBody": "Tüm hesaplamalar cihazda yapılır, veri gönderilmez. Bağlantılar yalnızca # sonrasını kullanır.",
+    "seasonSummer": "Yaz gündönümü",
+    "seasonEquinox": "Ekinoks",
+    "seasonWinter": "Kış gündönümü",
+    "noDirectSun": "Doğrudan güneş yok",
+    "westNone": "Batı güneşi yok",
+    "westMild": "Hafif batı güneşi",
+    "westStrong": "Güçlü batı güneşi",
+    "westPeakLabel": "Öğleden sonra",
+    "westClearDetail": "Öğleden sonra batı güneşi bu pencereye vurmaz.",
+    "sensorUnsupported": "Pusula sensörü yok. Elle sürükleyin.",
+    "sensorDenied": "İzin reddedildi. Elle sürükleyin.",
+    "sensorActiveHint": "Sensör etkin — metal çerçevelerden uzak durun.",
+    "invalidCoords": "Geçerli koordinat girin.",
+    "coordsApplied": "Konum güncellendi",
+    "copiedLink": "Bağlantı kopyalandı",
+    "copyFallback": "URL’yi adres çubuğundan kopyalayın",
+    "dirN": "K", "dirNE": "KD", "dirE": "D", "dirSE": "GD", "dirS": "G", "dirSW": "GB", "dirW": "B", "dirNW": "KB",
+    "dirNShort": "K", "dirNEShort": "KD", "dirEShort": "D", "dirSEShort": "GD", "dirSShort": "G", "dirSWShort": "GB", "dirWShort": "B", "dirNWShort": "KB"
+  },
+  "ar": {
+    "name": "العربية",
+    "appName": "بوصلة الشمس",
+    "moreApps": "تطبيقات أخرى من TaiOne ↗",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية",
+    "clear": "مسح",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "errorNotice": "حدث خطأ غير متوقع.",
+    "errorReset": "إعادة الضبط",
+    "dragHint": "اسحب القرص النحاسي لمطابقة اتجاه النافذة",
+    "timeOfDay": "الوقت",
+    "belowHorizon": "تحت الأفق",
+    "dialLabel": "اتجاه النافذة",
+    "scheduleTitle": "أشعة الشمس المباشرة",
+    "westZoneLabel": "شمس الغرب بعد الظهر",
+    "cityTaipei": "تايبيه",
+    "cityTaichung": "تايتشونغ",
+    "cityKaohsiung": "كاوهسيونغ",
+    "cityCustom": "يدوي",
+    "latLabel": "خط العرض",
+    "lngLabel": "خط الطول",
+    "applyBtn": "تطبيق",
+    "sensorStart": "بوصلة مباشرة",
+    "sensorStop": "إيقاف الحساس",
+    "shareBtn": "مشاركة",
+    "steelGuard": "قد يؤثر الحديد داخل الجدران على البوصلة. اسحب القرص يدويًا للضبط.",
+    "prefsTitle": "التفضيلات",
+    "windowWidthLabel": "زاوية فتح النافذة",
+    "horizonLabel": "زاوية العوائق",
+    "declLabel": "الانحراف المغناطيسي (°)",
+    "declHint": "تصحيح الشمال الحقيقي (نحو -4.5° في تايوان).",
+    "guideReadTitle": "قراءة المسارات",
+    "guideReadBody": "واجه النافذة بحيث يشير المؤشر العلوي للخارج. الأجزاء السميكة تعني دخول الشمس مباشرة.",
+    "guideSensorTitle": "الحساس والضبط اليدوي",
+    "guideSensorBody": "يطلب Safari الإذن مرة واحدة. اسحب القرص أو اضغط −5° / +5° عند التداخل.",
+    "guidePrivacyTitle": "دون اتصال والخصوصية",
+    "guidePrivacyBody": "تتم الحسابات محليًا دون رفع أي بيانات. الروابط المشتركة تحفظ الإعدادات بعد #.",
+    "seasonSummer": "الانقلاب الصيفي",
+    "seasonEquinox": "الاعتدال",
+    "seasonWinter": "الانقلاب الشتوي",
+    "noDirectSun": "بلا شمس مباشرة",
+    "westNone": "بلا شمس غرب قوية",
+    "westMild": "شمس غرب خفيفة",
+    "westStrong": "شمس غرب قوية",
+    "westPeakLabel": "ذروة بعد الظهر",
+    "westClearDetail": "تتجنب شمس العصر القوية هذه النافذة.",
+    "sensorUnsupported": "الحساس غير متوفر. اسحب القرص يدويًا.",
+    "sensorDenied": "تم رفض الإذن. اسحب يدويًا.",
+    "sensorActiveHint": "الحساس يعمل — ابتعد عن الإطارات المعدنية.",
+    "invalidCoords": "أدخل إحداثيات صالحة.",
+    "coordsApplied": "تم تحديث الموقع",
+    "copiedLink": "تم نسخ الرابط",
+    "copyFallback": "انسخ الرابط من شريط العنوان",
+    "dirN": "ش", "dirNE": "ش.شر", "dirE": "شر", "dirSE": "ج.شر", "dirS": "ج", "dirSW": "ج.غ", "dirW": "غ", "dirNW": "ش.غ",
+    "dirNShort": "ش", "dirNEShort": "ش.شر", "dirEShort": "شر", "dirSEShort": "ج.شر", "dirSShort": "ج", "dirSWShort": "ج.غ", "dirWShort": "غ", "dirNWShort": "ش.غ"
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "appName": "सूर्य कम्पास",
+    "moreApps": "TaiOne के अन्य ऐप देखें ↗",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध",
+    "clear": "रीसेट",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "errorNotice": "कुछ गलत हो गया।",
+    "errorReset": "रीसेट करें",
+    "dragHint": "खिड़की की दिशा के लिए पीतल का डायल घुमाएँ",
+    "timeOfDay": "समय",
+    "belowHorizon": "क्षितिज के नीचे",
+    "dialLabel": "खिड़की की दिशा",
+    "scheduleTitle": "सीधी धूप का समय",
+    "westZoneLabel": "दोपहर की पश्चिमी धूप",
+    "cityTaipei": "ताइपे",
+    "cityTaichung": "ताइचुंग",
+    "cityKaohsiung": "काऊशुंग",
+    "cityCustom": "कस्टम",
+    "latLabel": "अक्षांश",
+    "lngLabel": "देशांतर",
+    "applyBtn": "लागू करें",
+    "sensorStart": "लाइव कम्पास",
+    "sensorStop": "सेंसर रोकें",
+    "shareBtn": "शेयर करें",
+    "steelGuard": "कमरे के सरिये सेंसर को प्रभावित कर सकते हैं। डायल हाथ से घुमाएँ।",
+    "prefsTitle": "पसंद",
+    "windowWidthLabel": "खिड़की खुलने का कोण",
+    "horizonLabel": "अवरोध ऊँचाई कोण",
+    "declLabel": "चुंबकीय झुकाव (°)",
+    "declHint": "सच्चे उत्तर हेतु सुधार (ताइवान में लगभग -4.5°)।",
+    "guideReadTitle": "सूर्य पथ पढ़ना",
+    "guideReadBody": "ऊपरी निशान बाहर रखकर खिड़की की ओर खड़े हों। मोटी रेखाएँ सीधी धूप का समय दर्शाती हैं।",
+    "guideSensorTitle": "सेंसर व मैन्युअल सुधार",
+    "guideSensorBody": "iOS Safari एक बार अनुमति माँगता है। बाधा आने पर डायल घुमाएँ या −5° / +5° दबाएँ।",
+    "guidePrivacyTitle": "ऑफ़लाइन व गोपनीयता",
+    "guidePrivacyBody": "सभी गणनाएँ स्थानीय रूप से होती हैं, कोई डेटा अपलोड नहीं होता।",
+    "seasonSummer": "ग्रीष्म संक्रांति",
+    "seasonEquinox": "विषुव",
+    "seasonWinter": "शीत संक्रांति",
+    "noDirectSun": "सीधी धूप नहीं",
+    "westNone": "पश्चिमी धूप नहीं",
+    "westMild": "हल्की पश्चिमी धूप",
+    "westStrong": "तेज़ पश्चिमी धूप",
+    "westPeakLabel": "दोपहर का समय",
+    "westClearDetail": "दोपहर की तेज़ धूप इस खिड़की से बचती है।",
+    "sensorUnsupported": "सेंसर उपलब्ध नहीं है। डायल हाथ से घुमाएँ।",
+    "sensorDenied": "अनुमति नहीं मिली। हाथ से घुमाएँ।",
+    "sensorActiveHint": "सेंसर सक्रिय है — धातु फ्रेम से दूर रखें।",
+    "invalidCoords": "सही अक्षांश व देशांतर लिखें।",
+    "coordsApplied": "स्थान अपडेट हुआ",
+    "copiedLink": "लिंक कॉपी हुआ",
+    "copyFallback": "एड्रेस बार से URL कॉपी करें",
+    "dirN": "उ", "dirNE": "उ.पू", "dirE": "पू", "dirSE": "द.पू", "dirS": "द", "dirSW": "द.प", "dirW": "प", "dirNW": "उ.प",
+    "dirNShort": "उ", "dirNEShort": "उपू", "dirEShort": "पू", "dirSEShort": "दपू", "dirSShort": "द", "dirSWShort": "दप", "dirWShort": "प", "dirNWShort": "उप"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "appName": "সূর্য কম্পাস",
+    "moreApps": "TaiOne-এর আরও অ্যাপ দেখুন ↗",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ",
+    "clear": "মুছুন",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "errorNotice": "কিছু ভুল হয়েছে।",
+    "errorReset": "রিসেট করুন",
+    "dragHint": "জানালার দিক মেলাতে পিতলের ডায়াল ঘোরান",
+    "timeOfDay": "সময়",
+    "belowHorizon": "দিগন্তের নিচে",
+    "dialLabel": "জানালার দিক",
+    "scheduleTitle": "সরাসরি রোদের সময়",
+    "westZoneLabel": "বিকেলের পশ্চিমের রোদ",
+    "cityTaipei": "তাইপে",
+    "cityTaichung": "তাইচুং",
+    "cityKaohsiung": "কাওশিউং",
+    "cityCustom": "কাস্টম",
+    "latLabel": "অক্ষাংশ",
+    "lngLabel": "দ্রাঘিমাংশ",
+    "applyBtn": "প্রয়োগ",
+    "sensorStart": "লাইভ কম্পাস",
+    "sensorStop": "সেন্সর বন্ধ",
+    "shareBtn": "শেয়ার",
+    "steelGuard": "ভেতরের লোহার রড সেন্সরে প্রভাব ফেলতে পারে। ডায়াল হাতে ঘোরান।",
+    "prefsTitle": "পছন্দ",
+    "windowWidthLabel": "জানালার কোণ",
+    "horizonLabel": "বাধার উচ্চতা কোণ",
+    "declLabel": "চৌম্বকীয় বিচ্যুতি (°)",
+    "declHint": "প্রকৃত উত্তরের জন্য সংশোধন (তাইওয়ানে প্রায় -4.5°)।",
+    "guideReadTitle": "সূর্যের রেখা বোঝা",
+    "guideReadBody": "উপরের চিহ্ন বাইরের দিকে রেখে জানালার সামনে দাঁড়ান। মোটা অংশ সরাসরি রোদের সময় দেখায়।",
+    "guideSensorTitle": "সেন্সর ও হাতে সমন্বয়",
+    "guideSensorBody": "iOS Safari একবার অনুমতি চায়। সমস্যা হলে ডায়াল ঘোরান বা −5° / +5° চাপুন।",
+    "guidePrivacyTitle": "অফলাইন ও গোপনীয়তা",
+    "guidePrivacyBody": "সব হিসাব ডিভাইসেই হয়, কোনো তথ্য আপলোড করা হয় না।",
+    "seasonSummer": "গ্রীষ্ম সংক্রান্তি",
+    "seasonEquinox": "বিষুব",
+    "seasonWinter": "শীত সংক্রান্তি",
+    "noDirectSun": "সরাসরি রোদ নেই",
+    "westNone": "পশ্চিমের রোদ নেই",
+    "westMild": "হালকা পশ্চিমের রোদ",
+    "westStrong": "তীব্র পশ্চিমের রোদ",
+    "westPeakLabel": "বিকেলের সময়",
+    "westClearDetail": "বিকেলের তীব্র রোদ এই জানালায় পড়ে না।",
+    "sensorUnsupported": "কম্পাস সেন্সর নেই। হাতে ডায়াল ঘোরান।",
+    "sensorDenied": "অনুমতি পাওয়া যায়নি। হাতে ঘোরান।",
+    "sensorActiveHint": "সেন্সর চালু — ধাতব ফ্রেম থেকে দূরে থাকুন।",
+    "invalidCoords": "সঠিক স্থানাঙ্ক লিখুন।",
+    "coordsApplied": "অবস্থান আপডেট হয়েছে",
+    "copiedLink": "লিঙ্ক কপি হয়েছে",
+    "copyFallback": "অ্যাড্রেস বার থেকে URL কপি করুন",
+    "dirN": "উ", "dirNE": "উ.পূ", "dirE": "পূ", "dirSE": "দ.পূ", "dirS": "দ", "dirSW": "দ.প", "dirW": "প", "dirNW": "উ.প",
+    "dirNShort": "উ", "dirNEShort": "উপূ", "dirEShort": "পূ", "dirSEShort": "দপূ", "dirSShort": "দ", "dirSWShort": "দপ", "dirWShort": "প", "dirNWShort": "উপ"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "appName": "Kompas Matahari",
+    "moreApps": "Aplikasi lain dari TaiOne ↗",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "feedback": "Laporkan masalah / saran / ide aplikasi",
+    "clear": "Hapus",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "errorNotice": "Terjadi kesalahan.",
+    "errorReset": "Reset",
+    "dragHint": "Seret dial kuningan agar sejajar dengan jendela",
+    "timeOfDay": "Jam",
+    "belowHorizon": "Di bawah cakrawala",
+    "dialLabel": "Arah jendela",
+    "scheduleTitle": "Sinar matahari langsung",
+    "westZoneLabel": "Sinar barat sore",
+    "cityTaipei": "Taipei",
+    "cityTaichung": "Taichung",
+    "cityKaohsiung": "Kaohsiung",
+    "cityCustom": "Manual",
+    "latLabel": "Lintang",
+    "lngLabel": "Bujur",
+    "applyBtn": "Terapkan",
+    "sensorStart": "Kompas aktif",
+    "sensorStop": "Hentikan sensor",
+    "shareBtn": "Bagikan",
+    "steelGuard": "Besi bangunan dapat memengaruhi kompas ponsel. Seret dial secara manual.",
+    "prefsTitle": "Preferensi",
+    "windowWidthLabel": "Sudut bukaan jendela",
+    "horizonLabel": "Sudut halangan",
+    "declLabel": "Deklinasi magnetik (°)",
+    "declHint": "Koreksi utara sejati (sekitar -4.5° di Taiwan).",
+    "guideReadTitle": "Membaca busur",
+    "guideReadBody": "Hadap jendela dengan tanda atas mengarah keluar. Garis tebal menunjukkan sinar langsung.",
+    "guideSensorTitle": "Sensor & koreksi manual",
+    "guideSensorBody": "iOS Safari meminta izin sekali. Gunakan seret manual atau −5° / +5° jika terganggu.",
+    "guidePrivacyTitle": "Offline & privasi",
+    "guidePrivacyBody": "Semua perhitungan lokal tanpa unggahan data. Tautan berbagi hanya memakai fragmen #.",
+    "seasonSummer": "Solstis panas",
+    "seasonEquinox": "Ekuinoks",
+    "seasonWinter": "Solstis dingin",
+    "noDirectSun": "Tanpa sinar langsung",
+    "westNone": "Tidak silau barat",
+    "westMild": "Sinar barat ringan",
+    "westStrong": "Sinar barat kuat",
+    "westPeakLabel": "Puncak sore",
+    "westClearDetail": "Sinar sore kuat tidak masuk jendela ini.",
+    "sensorUnsupported": "Sensor tidak tersedia. Seret manual.",
+    "sensorDenied": "Izin ditolak. Seret manual.",
+    "sensorActiveHint": "Sensor aktif — jauhi rangka logam.",
+    "invalidCoords": "Masukkan koordinat valid.",
+    "coordsApplied": "Lokasi diperbarui",
+    "copiedLink": "Tautan disalin",
+    "copyFallback": "Salin URL dari bilah alamat",
+    "dirN": "U", "dirNE": "TL", "dirE": "T", "dirSE": "TG", "dirS": "S", "dirSW": "BD", "dirW": "B", "dirNW": "BL",
+    "dirNShort": "U", "dirNEShort": "TL", "dirEShort": "T", "dirSEShort": "TG", "dirSShort": "S", "dirSWShort": "BD", "dirWShort": "B", "dirNWShort": "BL"
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "appName": "La bàn nắng",
+    "moreApps": "Ứng dụng khác của TaiOne ↗",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng",
+    "clear": "Xóa",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "errorNotice": "Đã xảy ra lỗi.",
+    "errorReset": "Đặt lại",
+    "dragHint": "Kéo mặt đồng hồ đồng để khớp hướng cửa sổ",
+    "timeOfDay": "Giờ trong ngày",
+    "belowHorizon": "Dưới đường chân trời",
+    "dialLabel": "Hướng cửa sổ",
+    "scheduleTitle": "Nắng chiếu trực tiếp",
+    "westZoneLabel": "Nắng tây buổi chiều",
+    "cityTaipei": "Đài Bắc",
+    "cityTaichung": "Đài Trung",
+    "cityKaohsiung": "Cao Hùng",
+    "cityCustom": "Tự nhập",
+    "latLabel": "Vĩ độ",
+    "lngLabel": "Kinh độ",
+    "applyBtn": "Áp dụng",
+    "sensorStart": "La bàn trực tiếp",
+    "sensorStop": "Tắt cảm biến",
+    "shareBtn": "Chia sẻ",
+    "steelGuard": "Thép trong tường có thể làm lệch cảm biến. Hãy kéo mặt la bàn thủ công.",
+    "prefsTitle": "Tùy chọn",
+    "windowWidthLabel": "Góc mở cửa sổ",
+    "horizonLabel": "Góc che khuất",
+    "declLabel": "Độ từ thiên (°)",
+    "declHint": "Hiệu chỉnh hướng bắc thật (khoảng -4.5° ở Đài Loan).",
+    "guideReadTitle": "Cách đọc quỹ đạo",
+    "guideReadBody": "Hướng vạch trên cùng ra ngoài cửa sổ. Đoạn đậm là lúc nắng chiếu trực tiếp.",
+    "guideSensorTitle": "Cảm biến & chỉnh tay",
+    "guideSensorBody": "iOS Safari hỏi quyền một lần. Dùng −5° / +5° hoặc kéo tay khi bị nhiễu từ.",
+    "guidePrivacyTitle": "Ngoại tuyến & riêng tư",
+    "guidePrivacyBody": "Mọi tính toán đều chạy cục bộ, không tải dữ liệu lên mạng.",
+    "seasonSummer": "Hạ chí",
+    "seasonEquinox": "Xuân/Thu phân",
+    "seasonWinter": "Đông chí",
+    "noDirectSun": "Không nắng trực tiếp",
+    "westNone": "Không nắng tây gắt",
+    "westMild": "Nắng tây nhẹ",
+    "westStrong": "Nắng tây mạnh",
+    "westPeakLabel": "Đỉnh buổi chiều",
+    "westClearDetail": "Nắng chiều gắt không rọi vào cửa này.",
+    "sensorUnsupported": "Không có cảm biến. Hãy kéo thủ công.",
+    "sensorDenied": "Từ chối quyền. Hãy kéo thủ công.",
+    "sensorActiveHint": "Cảm biến bật — tránh xa khung kim loại.",
+    "invalidCoords": "Nhập tọa độ hợp lệ.",
+    "coordsApplied": "Đã cập nhật vị trí",
+    "copiedLink": "Đã sao chép liên kết",
+    "copyFallback": "Sao chép URL từ thanh địa chỉ",
+    "dirN": "B", "dirNE": "ĐB", "dirE": "Đ", "dirSE": "ĐN", "dirS": "N", "dirSW": "TN", "dirW": "T", "dirNW": "TB",
+    "dirNShort": "B", "dirNEShort": "ĐB", "dirEShort": "Đ", "dirSEShort": "ĐN", "dirSShort": "N", "dirSWShort": "TN", "dirWShort": "T", "dirNWShort": "TB"
+  },
+  "th": {
+    "name": "ไทย",
+    "appName": "เข็มทิศแดด",
+    "moreApps": "แอปอื่น ๆ ของ TaiOne ↗",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่",
+    "clear": "ล้าง",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "errorNotice": "เกิดข้อผิดพลาด",
+    "errorReset": "รีเซ็ต",
+    "dragHint": "ลากหน้าปัดทองเหลืองให้ตรงกับทิศหน้าต่าง",
+    "timeOfDay": "เวลา",
+    "belowHorizon": "ใต้ขอบฟ้า",
+    "dialLabel": "ทิศหน้าต่าง",
+    "scheduleTitle": "ช่วงแดดส่องตรง",
+    "westZoneLabel": "แดดบ่ายทิศตะวันตก",
+    "cityTaipei": "ไทเป",
+    "cityTaichung": "ไถจง",
+    "cityKaohsiung": "เกาสง",
+    "cityCustom": "กำหนดเอง",
+    "latLabel": "ละติจูด",
+    "lngLabel": "ลองจิจูด",
+    "applyBtn": "ใช้ค่า",
+    "sensorStart": "เข็มทิศสด",
+    "sensorStop": "หยุดเซนเซอร์",
+    "shareBtn": "แชร์",
+    "steelGuard": "เหล็กในผนังอาจรบกวนเข็มทิศมือถือ ลากหน้าปัดปรับเองได้",
+    "prefsTitle": "การตั้งค่า",
+    "windowWidthLabel": "มุมเปิดหน้าต่าง",
+    "horizonLabel": "มุมสิ่งกีดขวาง",
+    "declLabel": "มุมเบี่ยงแม่เหล็ก (°)",
+    "declHint": "ปรับเทียบทิศเหนือจริง (ราว -4.5° ในไต้หวัน)",
+    "guideReadTitle": "วิธีอ่านเส้นโค้ง",
+    "guideReadBody": "หันหน้าเข้าหาหน้าต่างโดยให้ขีดบนชี้ไปด้านนอก เส้นหนาคือช่วงที่แดดส่องตรง",
+    "guideSensorTitle": "เซนเซอร์และการปรับเอง",
+    "guideSensorBody": "iOS Safari ขอสิทธิ์ครั้งเดียว หากคลาดเคลื่อนให้ลากหรือกด −5° / +5°",
+    "guidePrivacyTitle": "ออฟไลน์และความเป็นส่วนตัว",
+    "guidePrivacyBody": "คำนวณทั้งหมดในเครื่อง ไม่อัปโหลดข้อมูล",
+    "seasonSummer": "ครีษมายัน",
+    "seasonEquinox": "วิษุวัต",
+    "seasonWinter": "เหมายัน",
+    "noDirectSun": "ไม่มีแดดตรง",
+    "westNone": "ไม่โดนแดดบ่ายแรง",
+    "westMild": "แดดบ่ายเล็กน้อย",
+    "westStrong": "แดดบ่ายแรง",
+    "westPeakLabel": "ช่วงแดดแรง",
+    "westClearDetail": "แดดบ่ายแรงไม่ส่องเข้าหน้าต่างนี้",
+    "sensorUnsupported": "ไม่มีเซนเซอร์เข็มทิศ กรุณาลากเอง",
+    "sensorDenied": "ไม่ได้รับอนุญาต กรุณาลากเอง",
+    "sensorActiveHint": "เซนเซอร์ทำงาน — อยู่ห่างจากกรอบโลหะ",
+    "invalidCoords": "กรุณากรอกพิกัดที่ถูกต้อง",
+    "coordsApplied": "อัปเดตพิกัดแล้ว",
+    "copiedLink": "คัดลอกลิงก์แล้ว",
+    "copyFallback": "คัดลอก URL จากแถบที่อยู่",
+    "dirN": "น", "dirNE": "ต.อ.น", "dirE": "ต.อ", "dirSE": "ต.อ.ต", "dirS": "ต", "dirSW": "ต.ต.ต", "dirW": "ต.ต", "dirNW": "ต.ต.น",
+    "dirNShort": "น", "dirNEShort": "อน", "dirEShort": "อ", "dirSEShort": "อต", "dirSShort": "ต", "dirSWShort": "ตตก", "dirWShort": "ตก", "dirNWShort": "นตก"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+// Pure astronomical solar position & window-sunlight engine (NOAA / Meeus).
+// Zero external dependencies, zero network access, works offline and in Node tests.
+(() => {
+  const DEG = Math.PI / 180;
+  const RAD = 180 / Math.PI;
+
+  const CITY_PRESETS = Object.freeze({
+    taipei: Object.freeze({ id: 'taipei', lat: 25.033, lng: 121.565, tz: 480 }),
+    taichung: Object.freeze({ id: 'taichung', lat: 24.148, lng: 120.674, tz: 480 }),
+    kaohsiung: Object.freeze({ id: 'kaohsiung', lat: 22.627, lng: 120.301, tz: 480 })
+  });
+
+  // Canonical reference dates for Vernal Equinox, Summer Solstice, Winter Solstice (UTC noon).
+  const SEASONS = Object.freeze([
+    Object.freeze({ id: 'summer', month: 6, day: 21, color: '#b84a2c' }),
+    Object.freeze({ id: 'equinox', month: 3, day: 20, color: '#2f6e5e' }),
+    Object.freeze({ id: 'winter', month: 12, day: 21, color: '#345778' })
+  ]);
+
+  function normalizeDeg(deg) {
+    const n = Number(deg);
+    if (!Number.isFinite(n)) return 0;
+    return ((n % 360) + 360) % 360;
+  }
+
+  function clamp(value, min, max, fallback) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  }
+
+  function angularDiff(a, b) {
+    const d = Math.abs(normalizeDeg(a) - normalizeDeg(b));
+    return d > 180 ? 360 - d : d;
+  }
+
+  function estimateTzOffset(lat, lng) {
+    // Keep Taiwan cities/locations cleanly pinned to UTC+8.
+    if (lat >= 21.5 && lat <= 26.5 && lng >= 118 && lng <= 123) return 480;
+    return clamp(Math.round(lng / 15) * 60, -720, 840, 480);
+  }
+
+  // Julian Day at 00:00 UTC for a given Gregorian date (year, month 1-12, day 1-31).
+  function julianDayUTC(year, month, day, utcMinutes = 0) {
+    let y = year;
+    let m = month;
+    if (m <= 2) {
+      y -= 1;
+      m += 12;
+    }
+    const A = Math.floor(y / 100);
+    const B = 2 - A + Math.floor(A / 4);
+    return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + day + B - 1524.5 + utcMinutes / 1440;
+  }
+
+  // Atmospheric refraction adjustment (NOAA approximation, degrees).
+  function refractionCorrection(elevDeg) {
+    if (elevDeg > 85) return 0;
+    const te = Math.tan(elevDeg * DEG);
+    if (elevDeg > 5) {
+      return (58.1 / te - 0.07 / (te * te * te) + 0.000086 / Math.pow(te, 5)) / 3600;
+    }
+    if (elevDeg > -0.575) {
+      return (1735 + elevDeg * (-518.2 + elevDeg * (103.4 + elevDeg * (-12.79 + elevDeg * 0.711)))) / 3600;
+    }
+    return (-20.774 / te) / 3600;
+  }
+
+  /**
+   * Computes solar azimuth (clockwise from True North, 0..360) and elevation (deg, -90..90)
+   * using NOAA / Meeus equations for a given civil date and local clock time.
+   */
+  function solarPosition({ year = 2026, month = 3, day = 20, localMinutes = 720, lat = 25.033, lng = 121.565, tzOffsetMinutes = 480 }) {
+    const safeLat = clamp(lat, -66.4, 66.4, 25.033);
+    const safeLng = clamp(lng, -180, 180, 121.565);
+    const safeTz = clamp(tzOffsetMinutes, -720, 840, 480);
+    const safeMin = clamp(localMinutes, 0, 1440, 720);
+
+    const utcMinutes = safeMin - safeTz;
+    const jd = julianDayUTC(year, month, day, utcMinutes);
+    const T = (jd - 2451545.0) / 36525.0;
+
+    const L0 = normalizeDeg(280.46646 + T * (36000.76983 + 0.0003032 * T));
+    const M = 357.52911 + T * (35999.05029 - 0.0001537 * T);
+    const Mrad = M * DEG;
+    const e = 0.016708634 - T * (0.000042037 + 0.0000001267 * T);
+
+    const C = Math.sin(Mrad) * (1.914602 - T * (0.004817 + 0.000014 * T)) +
+      Math.sin(2 * Mrad) * (0.019993 - 0.000101 * T) +
+      Math.sin(3 * Mrad) * 0.000289;
+    const trueLon = L0 + C;
+    const omega = 125.04 - 1934.136 * T;
+    const lambda = trueLon - 0.00569 - 0.00478 * Math.sin(omega * DEG);
+
+    const eps0 = 23 + (26 + ((21.448 - T * (46.815 + T * (0.00059 - T * 0.001813)))) / 60) / 60;
+    const eps = eps0 + 0.00256 * Math.cos(omega * DEG);
+    const declRad = Math.asin(Math.sin(eps * DEG) * Math.sin(lambda * DEG));
+
+    const y = Math.tan((eps / 2) * DEG);
+    const y2 = y * y;
+    const L0rad = L0 * DEG;
+    const eqTime = 4 * RAD * (
+      y2 * Math.sin(2 * L0rad) -
+      2 * e * Math.sin(Mrad) +
+      4 * e * y2 * Math.sin(Mrad) * Math.cos(2 * L0rad) -
+      0.5 * y2 * y2 * Math.sin(4 * L0rad) -
+      1.25 * e * e * Math.sin(2 * Mrad)
+    );
+
+    const trueSolarTime = ((safeMin + eqTime + 4 * safeLng - safeTz) % 1440 + 1440) % 1440;
+    const haDeg = trueSolarTime / 4 - 180;
+    const haRad = haDeg * DEG;
+    const latRad = safeLat * DEG;
+
+    const cosZen = clamp(
+      Math.sin(latRad) * Math.sin(declRad) + Math.cos(latRad) * Math.cos(declRad) * Math.cos(haRad),
+      -1, 1, 0
+    );
+    const rawElev = 90 - Math.acos(cosZen) * RAD;
+    const elevation = rawElev > -1 ? rawElev + refractionCorrection(rawElev) : rawElev;
+
+    // Unambiguous clockwise-from-North azimuth via atan2 (handles tropics zenith crossings like Kaohsiung).
+    const sinAz = -Math.sin(haRad) * Math.cos(declRad);
+    const cosAz = Math.sin(declRad) * Math.cos(latRad) - Math.cos(declRad) * Math.sin(latRad) * Math.cos(haRad);
+    const azimuth = normalizeDeg(Math.atan2(sinAz, cosAz) * RAD);
+
+    return {
+      azimuth,
+      elevation,
+      declination: declRad * RAD,
+      hourAngle: haDeg,
+      eqTime
+    };
+  }
+
+  function mergeIntervals(flags, stepMinutes) {
+    const intervals = [];
+    let start = null;
+    for (let i = 0; i < flags.length; i++) {
+      const active = flags[i];
+      if (active && start === null) start = i * stepMinutes;
+      else if (!active && start !== null) {
+        intervals.push({ startMin: start, endMin: i * stepMinutes });
+        start = null;
+      }
+    }
+    if (start !== null) intervals.push({ startMin: start, endMin: flags.length * stepMinutes });
+    return intervals;
+  }
+
+  /**
+   * Computes full-day sky path, sunrise/sunset, window direct sunlight ranges, and west-sun exposure
+   * for one season (month/day) at given lat/lng/tz and window heading.
+   */
+  function analyzeSeason({ year = 2026, month, day, lat, lng, tzOffsetMinutes, heading, windowSpread = 110, horizonAngle = 0, stepMinutes = 2 }) {
+    const halfSpread = clamp(windowSpread, 20, 180, 110) / 2;
+    const minElev = clamp(horizonAngle, 0, 60, 0);
+    const count = Math.floor(1440 / stepMinutes);
+    const points = [];
+    const dayFlags = new Array(count).fill(false);
+    const directFlags = new Array(count).fill(false);
+    const westFlags = new Array(count).fill(false);
+    let maxElev = -90;
+    let maxElevMin = 720;
+
+    for (let i = 0; i < count; i++) {
+      const min = i * stepMinutes;
+      const pos = solarPosition({ year, month, day, localMinutes: min, lat, lng, tzOffsetMinutes });
+      if (pos.elevation > maxElev) {
+        maxElev = pos.elevation;
+        maxElevMin = min;
+      }
+      const aboveHorizon = pos.elevation >= 0;
+      const clearsObstacle = pos.elevation >= minElev;
+      const inWindow = clearsObstacle && angularDiff(pos.azimuth, heading) <= halfSpread;
+      // Afternoon western sun glare: W/SW/NW azimuth (225°–315°) in afternoon (hourAngle >= 12°, ~12:48 solar time).
+      const isWestSun = inWindow && pos.azimuth >= 225 && pos.azimuth <= 315 && pos.hourAngle >= 12;
+
+      dayFlags[i] = aboveHorizon;
+      directFlags[i] = inWindow;
+      westFlags[i] = isWestSun;
+      if (aboveHorizon || (i > 0 && dayFlags[i - 1])) {
+        points.push({ min, azimuth: pos.azimuth, elevation: pos.elevation, inWindow, isWestSun });
+      }
+    }
+
+    const dayIntervals = mergeIntervals(dayFlags, stepMinutes);
+    const directIntervals = mergeIntervals(directFlags, stepMinutes);
+    const westIntervals = mergeIntervals(westFlags, stepMinutes);
+    const sumHours = list => list.reduce((acc, seg) => acc + (seg.endMin - seg.startMin) / 60, 0);
+
+    return {
+      sunriseMin: dayIntervals[0]?.startMin ?? null,
+      sunsetMin: dayIntervals[dayIntervals.length - 1]?.endMin ?? null,
+      noonElev: maxElev,
+      noonMin: maxElevMin,
+      dayHours: sumHours(dayIntervals),
+      directIntervals,
+      directHours: sumHours(directIntervals),
+      westIntervals,
+      westHours: sumHours(westIntervals),
+      points
+    };
+  }
+
+  function analyzeAllSeasons(params) {
+    const year = params.year || 2026;
+    const tz = params.tzOffsetMinutes ?? estimateTzOffset(params.lat, params.lng);
+    const results = {};
+    for (const season of SEASONS) {
+      results[season.id] = {
+        ...season,
+        ...analyzeSeason({
+          year,
+          month: season.month,
+          day: season.day,
+          lat: params.lat,
+          lng: params.lng,
+          tzOffsetMinutes: tz,
+          heading: params.heading,
+          windowSpread: params.windowSpread,
+          horizonAngle: params.horizonAngle,
+          stepMinutes: params.stepMinutes || 2
+        })
+      };
+    }
+    return results;
+  }
+
+  function westSunLevel(summerWestHours, equinoxWestHours) {
+    const worst = Math.max(summerWestHours || 0, equinoxWestHours || 0);
+    if (worst < 0.5) return 'none';
+    if (worst < 2.2) return 'mild';
+    return 'strong';
+  }
+
+  function formatMinutes(min) {
+    if (min === null || min === undefined || !Number.isFinite(min)) return '--:--';
+    const total = Math.max(0, Math.min(1440, Math.round(min)));
+    const h = Math.floor(total / 60) % 24;
+    const m = total % 60;
+    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+  }
+
+  function formatIntervals(intervals) {
+    if (!intervals || !intervals.length) return null;
+    return intervals.map(seg => formatMinutes(seg.startMin) + '–' + formatMinutes(seg.endMin)).join(' / ');
+  }
+
+  // Returns index 0..7 corresponding to N, NE, E, SE, S, SW, W, NW.
+  function octantIndex(heading) {
+    return Math.round(normalizeDeg(heading) / 45) % 8;
+  }
+
+  // Maps solar (azimuth, elevation) onto azimuthal equidistant polar sky coordinates inside radius R.
+  // Rotated by -heading so the window-facing heading always aligns to 12 o'clock (top lubber line).
+  function projectSkyPoint(azimuth, elevation, heading, radius, cx, cy) {
+    const clampedEl = Math.max(0, Math.min(90, elevation));
+    const r = radius * (1 - clampedEl / 90);
+    const relRad = (normalizeDeg(azimuth - heading)) * DEG;
+    return {
+      x: cx + r * Math.sin(relRad),
+      y: cy - r * Math.cos(relRad),
+      r
+    };
+  }
+
+  const api = {
+    CITY_PRESETS,
+    SEASONS,
+    normalizeDeg,
+    clamp,
+    angularDiff,
+    estimateTzOffset,
+    solarPosition,
+    analyzeSeason,
+    analyzeAllSeasons,
+    westSunLevel,
+    formatMinutes,
+    formatIntervals,
+    octantIndex,
+    projectSkyPoint
+  };
+
+  if (typeof window !== 'undefined') window.SunSolar = api;
+  if (typeof module !== 'undefined') module.exports = api;
+})();
+</script>
+<script>
+'use strict';
+
+(() => {
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const CX = 180;
+  const CY = 180;
+  const R_SKY = 118;
+  const R_TICK_OUT = 148;
+  const R_LABEL = 129;
+  const TIMELINE_START = 300; // 05:00
+  const TIMELINE_END = 1140;  // 19:00
+  const LANG_KEY = 'sun-compass.language';
+  const STATE_KEY = 'sun-compass.state';
+  const SCHEMA_VERSION = 1;
+  const SHOW_BETA = true;
+
+  const el = id => document.getElementById(id);
+  const svgEl = (tag, attrs = {}) => {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    return node;
+  };
+
+  // Global error escape hatch (no dead white screens).
+  function showErrorBar() {
+    const bar = el('errorBar');
+    if (bar) bar.hidden = false;
+  }
+  window.addEventListener('error', showErrorBar);
+  window.addEventListener('unhandledrejection', showErrorBar);
+
+  const solar = window.SunSolar;
+  const DEFAULT_STATE = {
+    schemaVersion: SCHEMA_VERSION,
+    heading: 180,
+    city: 'taipei',
+    lat: 25.033,
+    lng: 121.565,
+    minutes: 540,
+    spread: 110,
+    horizon: 0,
+    declination: 0
+  };
+
+  let state = { ...DEFAULT_STATE };
+  let choice = null;
+  let dragging = false;
+  let dragStartAngle = 0;
+  let dragStartHeading = 0;
+  let sensorActive = false;
+  let sensorListener = null;
+  let sensorEventName = 'deviceorientation';
+  let smoothedHeading = null;
+  let sensorStatusKey = '';
+  let toastTimer = null;
+  let cachedSeasons = null;
+  let lastCalcSignature = '';
+
+  window.isDraggingCompass = () => dragging;
+
+  function loadStoredState() {
+    try {
+      const raw = localStorage.getItem(STATE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return;
+      if (parsed.schemaVersion !== SCHEMA_VERSION && parsed.schemaVersion !== undefined) return;
+      if (Number.isFinite(Number(parsed.heading))) state.heading = solar.normalizeDeg(Number(parsed.heading));
+      if (['taipei', 'taichung', 'kaohsiung', 'custom'].includes(parsed.city)) state.city = parsed.city;
+      if (Number.isFinite(Number(parsed.lat))) state.lat = solar.clamp(Number(parsed.lat), -66.4, 66.4, DEFAULT_STATE.lat);
+      if (Number.isFinite(Number(parsed.lng))) state.lng = solar.clamp(Number(parsed.lng), -180, 180, DEFAULT_STATE.lng);
+      if (Number.isFinite(Number(parsed.minutes))) state.minutes = solar.clamp(Number(parsed.minutes), TIMELINE_START, TIMELINE_END, DEFAULT_STATE.minutes);
+      if ([60, 110, 150].includes(Number(parsed.spread))) state.spread = Number(parsed.spread);
+      if ([0, 10, 20].includes(Number(parsed.horizon))) state.horizon = Number(parsed.horizon);
+      if (Number.isFinite(Number(parsed.declination))) state.declination = solar.clamp(Number(parsed.declination), -30, 30, 0);
+    } catch {
+      // Ignore corrupt JSON or restricted storage modes.
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STATE_KEY, JSON.stringify({ ...state, schemaVersion: SCHEMA_VERSION }));
+    } catch {
+      // Safari private mode / quota exceeded fallback.
+    }
+  }
+
+  function applyHashParams() {
+    const raw = (location.hash || '').replace(/^#/, '');
+    if (!raw) return;
+    const params = new URLSearchParams(raw);
+    const heading = params.get('heading');
+    const city = params.get('city');
+    const lat = params.get('lat');
+    const lng = params.get('lng');
+    const spread = params.get('spread');
+    const horizon = params.get('horizon');
+    const minutes = params.get('min');
+
+    if (heading !== null && Number.isFinite(Number(heading))) {
+      state.heading = solar.normalizeDeg(Number(heading));
+    }
+    if (city && Object.hasOwn(solar.CITY_PRESETS, city)) {
+      const preset = solar.CITY_PRESETS[city];
+      state.city = city;
+      state.lat = preset.lat;
+      state.lng = preset.lng;
+    } else if (lat !== null && lng !== null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+      state.city = 'custom';
+      state.lat = solar.clamp(Number(lat), -66.4, 66.4, DEFAULT_STATE.lat);
+      state.lng = solar.clamp(Number(lng), -180, 180, DEFAULT_STATE.lng);
+    }
+    if (spread !== null && [60, 110, 150].includes(Number(spread))) state.spread = Number(spread);
+    if (horizon !== null && [0, 10, 20].includes(Number(horizon))) state.horizon = Number(horizon);
+    if (minutes !== null && Number.isFinite(Number(minutes))) {
+      state.minutes = solar.clamp(Number(minutes), TIMELINE_START, TIMELINE_END, DEFAULT_STATE.minutes);
+    }
+  }
+
+  function buildShareUrl() {
+    const url = new URL(location.href);
+    url.search = '';
+    const params = new URLSearchParams();
+    params.set('heading', String(Math.round(state.heading)));
+    params.set('city', state.city);
+    if (state.city === 'custom') {
+      params.set('lat', state.lat.toFixed(3));
+      params.set('lng', state.lng.toFixed(3));
+    }
+    params.set('spread', String(state.spread));
+    if (state.horizon > 0) params.set('horizon', String(state.horizon));
+    url.hash = params.toString();
+    return url.href;
+  }
+
+  function activeLang() {
+    return choice || detectLanguage(navigator.languages, navigator.language);
+  }
+
+  function t() {
+    const code = activeLang();
+    return messages[code] || messages.en;
+  }
+
+  function showToast(text) {
+    const node = el('toast');
+    if (!node) return;
+    node.textContent = text;
+    node.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => node.classList.remove('show'), 1800);
+  }
+
+  // Build static compass tick marks (every 5°, medium every 15°, major every 30°).
+  function initDialTicks() {
+    const ticks = el('tickMarks');
+    ticks.replaceChildren();
+    for (let deg = 0; deg < 360; deg += 5) {
+      const major = deg % 30 === 0;
+      const mid = !major && deg % 15 === 0;
+      const len = major ? 9.5 : mid ? 6.5 : 3.8;
+      const rad = (deg * Math.PI) / 180;
+      const x1 = CX + R_TICK_OUT * Math.sin(rad);
+      const y1 = CY - R_TICK_OUT * Math.cos(rad);
+      const x2 = CX + (R_TICK_OUT - len) * Math.sin(rad);
+      const y2 = CY - (R_TICK_OUT - len) * Math.cos(rad);
+      ticks.append(svgEl('line', {
+        x1: x1.toFixed(2),
+        y1: y1.toFixed(2),
+        x2: x2.toFixed(2),
+        y2: y2.toFixed(2),
+        stroke: deg === 0 ? '#b84a2c' : '#3a3328',
+        'stroke-opacity': major ? '0.88' : mid ? '0.58' : '0.35',
+        'stroke-width': major ? '1.6' : mid ? '1.15' : '0.8'
+      }));
+    }
+  }
+
+  // West sun azimuth arc wedge (225°..315° on sky disk).
+  function initWestWedge() {
+    const g = el('westWedge');
+    g.replaceChildren();
+    const a1 = (225 * Math.PI) / 180;
+    const a2 = (315 * Math.PI) / 180;
+    const x1 = CX + R_SKY * Math.sin(a1);
+    const y1 = CY - R_SKY * Math.cos(a1);
+    const x2 = CX + R_SKY * Math.sin(a2);
+    const y2 = CY - R_SKY * Math.cos(a2);
+    g.append(svgEl('path', {
+      d: `M ${CX} ${CY} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${R_SKY} ${R_SKY} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`,
+      fill: '#b84a2c',
+      'fill-opacity': '0.075'
+    }));
+    g.append(svgEl('path', {
+      d: `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${R_SKY} ${R_SKY} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`,
+      fill: 'none',
+      stroke: '#b84a2c',
+      'stroke-opacity': '0.35',
+      'stroke-width': '2',
+      'stroke-dasharray': '4 3'
+    }));
+  }
+
+  function renderCardinalLabels() {
+    const g = el('cardinalLabels');
+    g.replaceChildren();
+    const dict = t();
+    const labels = [
+      { deg: 0, text: dict.dirNShort || 'N', main: true, north: true },
+      { deg: 45, text: dict.dirNEShort || 'NE', main: false },
+      { deg: 90, text: dict.dirEShort || 'E', main: true },
+      { deg: 135, text: dict.dirSEShort || 'SE', main: false },
+      { deg: 180, text: dict.dirSShort || 'S', main: true },
+      { deg: 225, text: dict.dirSWShort || 'SW', main: false },
+      { deg: 270, text: dict.dirWShort || 'W', main: true },
+      { deg: 315, text: dict.dirNWShort || 'NW', main: false }
+    ];
+    for (const item of labels) {
+      const rad = (item.deg * Math.PI) / 180;
+      const x = CX + R_LABEL * Math.sin(rad);
+      const y = CY - R_LABEL * Math.cos(rad);
+      const node = svgEl('text', {
+        x: x.toFixed(2),
+        y: y.toFixed(2),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+        'font-size': item.main ? '12.5' : '9',
+        'font-weight': item.main ? '700' : '600',
+        fill: item.north ? '#b84a2c' : item.main ? '#2e2922' : '#6c6252',
+        transform: `rotate(${item.deg} ${x.toFixed(2)} ${y.toFixed(2)})`
+      });
+      node.textContent = item.text;
+      g.append(node);
+    }
+  }
+
+  function renderWindowCone() {
+    const half = state.spread / 2;
+    const rad = (half * Math.PI) / 180;
+    const r = R_SKY;
+    const x1 = CX - r * Math.sin(rad);
+    const y1 = CY - r * Math.cos(rad);
+    const x2 = CX + r * Math.sin(rad);
+    const y2 = CY - r * Math.cos(rad);
+    const largeArc = state.spread > 180 ? 1 : 0;
+    el('windowCone').setAttribute(
+      'd',
+      `M ${CX} ${CY} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`
+    );
+  }
+
+  function currentTz() {
+    if (Object.hasOwn(solar.CITY_PRESETS, state.city)) {
+      return solar.CITY_PRESETS[state.city].tz;
+    }
+    return solar.estimateTzOffset(state.lat, state.lng);
+  }
+
+  function computeSeasonsIfNeeded() {
+    const tz = currentTz();
+    const sig = `${Math.round(state.heading)}|${state.lat.toFixed(3)}|${state.lng.toFixed(3)}|${tz}|${state.spread}|${state.horizon}`;
+    if (sig === lastCalcSignature && cachedSeasons) return cachedSeasons;
+    cachedSeasons = solar.analyzeAllSeasons({
+      lat: state.lat,
+      lng: state.lng,
+      tzOffsetMinutes: tz,
+      heading: Math.round(state.heading),
+      windowSpread: state.spread,
+      horizonAngle: state.horizon,
+      stepMinutes: 2
+    });
+    lastCalcSignature = sig;
+    return cachedSeasons;
+  }
+
+  function pathForPoints(points) {
+    if (!points.length) return '';
+    return points
+      .map((p, idx) => {
+        const pt = solar.projectSkyPoint(p.azimuth, p.elevation, 0, R_SKY, CX, CY);
+        return (idx === 0 ? 'M ' : 'L ') + pt.x.toFixed(2) + ' ' + pt.y.toFixed(2);
+      })
+      .join(' ');
+  }
+
+  function renderSolarPaths(seasons) {
+    const pathsGroup = el('solarPaths');
+    pathsGroup.replaceChildren();
+    const order = ['winter', 'equinox', 'summer'];
+    for (const id of order) {
+      const s = seasons[id];
+      const dAll = pathForPoints(s.points);
+      if (dAll) {
+        pathsGroup.append(svgEl('path', {
+          d: dAll,
+          fill: 'none',
+          stroke: s.color,
+          'stroke-opacity': '0.32',
+          'stroke-width': '2',
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+          'stroke-dasharray': id === 'winter' ? '3.5 3.5' : id === 'equinox' ? '6 3' : 'none'
+        }));
+      }
+      // Highlight direct sunlight segments entering the window.
+      let segPts = [];
+      const flushSeg = () => {
+        if (segPts.length > 1) {
+          pathsGroup.append(svgEl('path', {
+            d: pathForPoints(segPts),
+            fill: 'none',
+            stroke: s.color,
+            'stroke-opacity': '0.96',
+            'stroke-width': '4',
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round'
+          }));
+        }
+        segPts = [];
+      };
+      for (const p of s.points) {
+        if (p.inWindow && p.elevation >= state.horizon) segPts.push(p);
+        else flushSeg();
+      }
+      flushSeg();
+    }
+  }
+
+  function renderSolarDots(seasons) {
+    const dotsGroup = el('solarDots');
+    dotsGroup.replaceChildren();
+    const tz = currentTz();
+    for (const season of solar.SEASONS) {
+      const pos = solar.solarPosition({
+        year: 2026,
+        month: season.month,
+        day: season.day,
+        localMinutes: state.minutes,
+        lat: state.lat,
+        lng: state.lng,
+        tzOffsetMinutes: tz
+      });
+      if (pos.elevation < 0) continue;
+      const inWin = pos.elevation >= state.horizon &&
+        solar.angularDiff(pos.azimuth, Math.round(state.heading)) <= state.spread / 2;
+      const pt = solar.projectSkyPoint(pos.azimuth, pos.elevation, 0, R_SKY, CX, CY);
+      if (inWin) {
+        dotsGroup.append(svgEl('circle', {
+          cx: pt.x.toFixed(2),
+          cy: pt.y.toFixed(2),
+          r: '7.5',
+          fill: '#e3a528',
+          'fill-opacity': '0.35'
+        }));
+      }
+      dotsGroup.append(svgEl('circle', {
+        cx: pt.x.toFixed(2),
+        cy: pt.y.toFixed(2),
+        r: inWin ? '4.8' : '3.6',
+        fill: season.color,
+        stroke: '#fcfaf4',
+        'stroke-width': '1.4'
+      }));
+    }
+    const eqPos = solar.solarPosition({
+      year: 2026, month: 3, day: 20, localMinutes: state.minutes,
+      lat: state.lat, lng: state.lng, tzOffsetMinutes: tz
+    });
+    const elText = eqPos.elevation >= 0
+      ? `${Math.round(eqPos.azimuth)}° / ${Math.round(eqPos.elevation)}°`
+      : t().belowHorizon || '--';
+    el('sunCoords').textContent = elText;
+    el('timeReadout').textContent = solar.formatMinutes(state.minutes);
+    void seasons;
+  }
+
+  function renderSchedule(seasons) {
+    const dict = t();
+    const container = el('seasonRows');
+    container.replaceChildren();
+    const span = TIMELINE_END - TIMELINE_START;
+    const needlePct = solar.clamp(((state.minutes - TIMELINE_START) / span) * 100, 0, 100, 0);
+    // West sun background hint band (13:00–19:00)
+    const westLeft = ((780 - TIMELINE_START) / span) * 100;
+    const westWidth = ((TIMELINE_END - 780) / span) * 100;
+
+    const list = [
+      { id: 'summer', label: dict.seasonSummer, date: '06/21', data: seasons.summer },
+      { id: 'equinox', label: dict.seasonEquinox, date: '03/20 · 09/22', data: seasons.equinox },
+      { id: 'winter', label: dict.seasonWinter, date: '12/21', data: seasons.winter }
+    ];
+
+    for (const row of list) {
+      const wrap = document.createElement('div');
+      wrap.className = 'season-row';
+
+      const meta = document.createElement('div');
+      meta.className = 'season-meta';
+
+      const left = document.createElement('span');
+      left.className = 'season-name';
+      const dot = document.createElement('i');
+      dot.className = 'season-dot';
+      dot.style.background = row.data.color;
+      left.append(dot, document.createTextNode(`${row.label} `));
+      const dateSpan = document.createElement('span');
+      dateSpan.className = 'season-range';
+      dateSpan.dir = 'ltr';
+      dateSpan.textContent = row.date;
+      left.append(dateSpan);
+
+      const right = document.createElement('span');
+      right.className = 'season-hours';
+      right.dir = 'ltr';
+      const rangeStr = solar.formatIntervals(row.data.directIntervals);
+      right.textContent = rangeStr
+        ? `${row.data.directHours.toFixed(1)}h · ${rangeStr}`
+        : `${dict.noDirectSun} · 0.0h`;
+
+      meta.append(left, right);
+
+      const track = document.createElement('div');
+      track.className = 'timeline-track';
+
+      const westBand = document.createElement('div');
+      westBand.className = 'timeline-west-zone';
+      westBand.style.left = westLeft.toFixed(2) + '%';
+      westBand.style.width = westWidth.toFixed(2) + '%';
+      track.append(westBand);
+
+      for (const seg of row.data.directIntervals) {
+        const s = Math.max(TIMELINE_START, seg.startMin);
+        const e = Math.min(TIMELINE_END, seg.endMin);
+        if (e <= s) continue;
+        const bar = document.createElement('div');
+        bar.className = 'timeline-seg';
+        bar.style.left = (((s - TIMELINE_START) / span) * 100).toFixed(2) + '%';
+        bar.style.width = Math.max(1.2, ((e - s) / span) * 100).toFixed(2) + '%';
+        bar.style.background = row.data.color;
+        track.append(bar);
+      }
+
+      const needle = document.createElement('div');
+      needle.className = 'timeline-needle';
+      needle.style.left = needlePct.toFixed(2) + '%';
+      track.append(needle);
+
+      wrap.append(meta, track);
+      container.append(wrap);
+    }
+
+    // West sun summary banner (worst-case between summer and equinox)
+    const level = solar.westSunLevel(seasons.summer.westHours, seasons.equinox.westHours);
+    const banner = el('westBanner');
+    banner.dataset.level = level;
+    const titleKey = level === 'strong' ? 'westStrong' : level === 'mild' ? 'westMild' : 'westNone';
+    el('westTitle').textContent = dict[titleKey];
+    const peak = seasons.summer.westHours >= seasons.equinox.westHours ? seasons.summer : seasons.equinox;
+    const westStr = solar.formatIntervals(peak.westIntervals);
+    el('westDetail').textContent = westStr
+      ? `${dict.westPeakLabel}: ${westStr} (${peak.westHours.toFixed(1)}h)`
+      : dict.westClearDetail;
+  }
+
+  function renderHeadingAndRotate() {
+    const h = Math.round(solar.normalizeDeg(state.heading));
+    const dict = t();
+    const oct = solar.octantIndex(h);
+    const fullDirs = [
+      dict.dirN, dict.dirNE, dict.dirE, dict.dirSE,
+      dict.dirS, dict.dirSW, dict.dirW, dict.dirNW
+    ];
+    el('headingVal').textContent = `${h}°`;
+    el('headingDir').textContent = fullDirs[oct] || '';
+    el('rotatingRose').setAttribute('transform', `rotate(${(-state.heading).toFixed(2)} ${CX} ${CY})`);
+    const dial = el('compassDial');
+    dial.setAttribute('aria-valuenow', String(h));
+    dial.setAttribute('aria-valuetext', `${h}° ${fullDirs[oct] || ''}`);
+  }
+
+  function renderLocationUI() {
+    for (const btn of document.querySelectorAll('.city-row .chip')) {
+      btn.setAttribute('aria-pressed', btn.dataset.city === state.city ? 'true' : 'false');
+    }
+    el('customCoords').hidden = state.city !== 'custom';
+    el('latInput').value = state.lat.toFixed(3);
+    el('lngInput').value = state.lng.toFixed(3);
+    const tzHours = currentTz() / 60;
+    const tzLabel = `UTC${tzHours >= 0 ? '+' : ''}${tzHours}`;
+    const latHem = state.lat >= 0 ? 'N' : 'S';
+    const lngHem = state.lng >= 0 ? 'E' : 'W';
+    el('coordReadout').textContent = `${Math.abs(state.lat).toFixed(3)}°${latHem}, ${Math.abs(state.lng).toFixed(3)}°${lngHem} · ${tzLabel}`;
+  }
+
+  function renderAll(forceRecalc = false) {
+    if (forceRecalc) lastCalcSignature = '';
+    const seasons = computeSeasonsIfNeeded();
+    renderHeadingAndRotate();
+    renderWindowCone();
+    renderSolarPaths(seasons);
+    renderSolarDots(seasons);
+    renderSchedule(seasons);
+    renderLocationUI();
+    el('spreadBadge').textContent = `${state.spread}°`;
+    el('spreadSelect').value = String(state.spread);
+    el('horizonSelect').value = String(state.horizon);
+    el('declInput').value = String(state.declination);
+    el('timeSlider').value = String(state.minutes);
+    updateSensorUI();
+  }
+
+  function renderVersionHeader() {
+    const ver = el('version');
+    if (!ver) return;
+    ver.replaceChildren();
+    ver.append(document.createTextNode(RELEASE + (SHOW_BETA ? ' · Beta ' : ' ')));
+    const author = document.createElement('span');
+    author.style.opacity = '0.78';
+    author.textContent = 'by TaiOne';
+    ver.append(author);
+  }
+
+  function updateSensorUI() {
+    const dict = t();
+    const btn = el('sensorBtn');
+    const lbl = el('sensorLabel');
+    btn.setAttribute('aria-pressed', sensorActive ? 'true' : 'false');
+    lbl.textContent = sensorActive ? dict.sensorStop : dict.sensorStart;
+    const status = el('sensorStatus');
+    if (sensorStatusKey && dict[sensorStatusKey]) {
+      status.textContent = dict[sensorStatusKey];
+      status.hidden = false;
+    } else {
+      status.hidden = true;
+    }
+  }
+
+  function translate() {
+    const code = activeLang();
+    const dict = messages[code] || messages.en;
+    document.documentElement.lang = code;
+    document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+    document.title = dict.appName;
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    if (ogTitle) ogTitle.setAttribute('content', dict.appName);
+
+    const language = el('language');
+    language.options[0].textContent = dict.auto;
+    language.value = choice || 'auto';
+    for (const id of ['language', 'help', 'close']) {
+      el(id).setAttribute('aria-label', dict[id]);
+    }
+    el('compassDial').setAttribute('aria-label', dict.dialLabel);
+    for (const node of document.querySelectorAll('[data-text]')) {
+      const key = node.dataset.text;
+      if (dict[key]) node.textContent = dict[key];
+    }
+    const fb = el('feedback');
+    if (fb) {
+      const params = new URLSearchParams({ app: 'sun-compass', v: typeof RELEASE === 'string' ? RELEASE : '', lang: code });
+      fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+    }
+    renderCardinalLabels();
+    renderAll(false);
+  }
+
+  function setHeading(deg, persist = true) {
+    state.heading = solar.normalizeDeg(deg);
+    renderAll(false);
+    if (persist) saveState();
+  }
+
+  // Smooth manual dial drag rotation (pointer capture, zero layout jitter).
+  function pointerAngle(event) {
+    const rect = el('compassDial').getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    return (Math.atan2(event.clientX - cx, -(event.clientY - cy)) * 180) / Math.PI;
+  }
+
+  const dial = el('compassDial');
+  dial.addEventListener('pointerdown', event => {
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    if (sensorActive) stopSensor();
+    dragging = true;
+    dial.classList.add('dragging');
+    try { dial.setPointerCapture(event.pointerId); } catch {}
+    dragStartAngle = pointerAngle(event);
+    dragStartHeading = state.heading;
+    event.preventDefault();
+  });
+
+  dial.addEventListener('pointermove', event => {
+    if (!dragging) return;
+    const delta = pointerAngle(event) - dragStartAngle;
+    // Turning the dial card clockwise decreases the heading under the top lubber line.
+    setHeading(dragStartHeading - delta, false);
+  });
+
+  function endDrag(event) {
+    if (!dragging) return;
+    dragging = false;
+    dial.classList.remove('dragging');
+    try { dial.releasePointerCapture(event.pointerId); } catch {}
+    saveState();
+  }
+  dial.addEventListener('pointerup', endDrag);
+  dial.addEventListener('pointercancel', endDrag);
+
+  dial.addEventListener('keydown', event => {
+    const step = event.shiftKey ? 15 : 1;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (sensorActive) stopSensor();
+      setHeading(state.heading - step);
+    } else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (sensorActive) stopSensor();
+      setHeading(state.heading + step);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      if (sensorActive) stopSensor();
+      setHeading(0);
+    }
+  });
+
+  // Sensor integration with iOS permission flow & circular smoothing.
+  function stopSensor(statusKey = '') {
+    if (sensorListener) {
+      window.removeEventListener(sensorEventName, sensorListener);
+      sensorListener = null;
+    }
+    sensorActive = false;
+    smoothedHeading = null;
+    sensorStatusKey = statusKey;
+    updateSensorUI();
+  }
+
+  function handleOrientation(event) {
+    let raw = null;
+    if (typeof event.webkitCompassHeading === 'number' && Number.isFinite(event.webkitCompassHeading)) {
+      raw = event.webkitCompassHeading;
+    } else if (typeof event.alpha === 'number' && Number.isFinite(event.alpha)) {
+      raw = event.absolute ? 360 - event.alpha : 360 - event.alpha;
+    }
+    if (raw === null) return;
+    const corrected = solar.normalizeDeg(raw + state.declination);
+    if (smoothedHeading === null) {
+      smoothedHeading = corrected;
+    } else {
+      let diff = corrected - smoothedHeading;
+      if (diff > 180) diff -= 360;
+      if (diff < -180) diff += 360;
+      smoothedHeading = solar.normalizeDeg(smoothedHeading + diff * 0.22);
+    }
+    state.heading = smoothedHeading;
+    renderAll(false);
+  }
+
+  async function startSensor() {
+    if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) {
+      sensorStatusKey = 'sensorUnsupported';
+      updateSensorUI();
+      return;
+    }
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      try {
+        const perm = await DeviceOrientationEvent.requestPermission();
+        if (perm !== 'granted') {
+          sensorStatusKey = 'sensorDenied';
+          updateSensorUI();
+          return;
+        }
+      } catch {
+        sensorStatusKey = 'sensorDenied';
+        updateSensorUI();
+        return;
+      }
+    }
+    sensorEventName = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation';
+    sensorListener = handleOrientation;
+    window.addEventListener(sensorEventName, sensorListener);
+    sensorActive = true;
+    smoothedHeading = null;
+    sensorStatusKey = 'sensorActiveHint';
+    updateSensorUI();
+  }
+
+  // Controls wiring
+  el('nudgeLeft').onclick = () => { if (sensorActive) stopSensor(); setHeading(state.heading - 5); };
+  el('nudgeRight').onclick = () => { if (sensorActive) stopSensor(); setHeading(state.heading + 5); };
+
+  el('timeSlider').oninput = event => {
+    state.minutes = solar.clamp(Number(event.target.value), TIMELINE_START, TIMELINE_END, DEFAULT_STATE.minutes);
+    const seasons = computeSeasonsIfNeeded();
+    renderSolarDots(seasons);
+    renderSchedule(seasons);
+  };
+  el('timeSlider').onchange = () => saveState();
+
+  for (const btn of document.querySelectorAll('.city-row .chip')) {
+    btn.onclick = () => {
+      const id = btn.dataset.city;
+      if (id === 'custom') {
+        state.city = 'custom';
+        renderLocationUI();
+        saveState();
+        return;
+      }
+      const preset = solar.CITY_PRESETS[id];
+      if (!preset) return;
+      state.city = id;
+      state.lat = preset.lat;
+      state.lng = preset.lng;
+      renderAll(true);
+      saveState();
+    };
+  }
+
+  el('applyCoords').onclick = () => {
+    const latVal = Number(el('latInput').value);
+    const lngVal = Number(el('lngInput').value);
+    if (!Number.isFinite(latVal) || !Number.isFinite(lngVal)) {
+      showToast(t().invalidCoords);
+      return;
+    }
+    state.city = 'custom';
+    state.lat = solar.clamp(latVal, -66.4, 66.4, state.lat);
+    state.lng = solar.clamp(lngVal, -180, 180, state.lng);
+    renderAll(true);
+    saveState();
+    showToast(t().coordsApplied);
+  };
+
+  el('sensorBtn').onclick = () => {
+    if (sensorActive) stopSensor('');
+    else startSensor();
+  };
+
+  el('shareBtn').onclick = async () => {
+    const dict = t();
+    const url = buildShareUrl();
+    const seasons = computeSeasonsIfNeeded();
+    const h = Math.round(solar.normalizeDeg(state.heading));
+    const level = solar.westSunLevel(seasons.summer.westHours, seasons.equinox.westHours);
+    const levelLabel = level === 'strong' ? dict.westStrong : level === 'mild' ? dict.westMild : dict.westNone;
+    const summary = `${dict.appName} · ${h}° · ${seasons.summer.directHours.toFixed(1)}h / ${seasons.winter.directHours.toFixed(1)}h · ${levelLabel}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: dict.appName, text: summary, url });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url);
+        showToast(dict.copiedLink);
+        return;
+      }
+    } catch {
+      // Fallback below.
+    }
+    showToast(dict.copyFallback);
+  };
+
+  el('spreadSelect').onchange = event => {
+    const val = Number(event.target.value);
+    if ([60, 110, 150].includes(val)) {
+      state.spread = val;
+      renderAll(true);
+      saveState();
+    }
+  };
+
+  el('horizonSelect').onchange = event => {
+    const val = Number(event.target.value);
+    if ([0, 10, 20].includes(val)) {
+      state.horizon = val;
+      renderAll(true);
+      saveState();
+    }
+  };
+
+  el('declInput').onchange = event => {
+    state.declination = solar.clamp(Number(event.target.value), -30, 30, 0);
+    event.target.value = String(state.declination);
+    saveState();
+  };
+
+  el('errorReset').onclick = () => {
+    try { localStorage.removeItem(STATE_KEY); } catch {}
+    try { localStorage.removeItem(LANG_KEY); } catch {}
+    state = { ...DEFAULT_STATE };
+    choice = null;
+    stopSensor('');
+    const bar = el('errorBar');
+    if (bar) bar.hidden = true;
+    translate();
+  };
+
+  // Language menu & Help dialog
+  choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+  try { choice ||= matchLanguage(localStorage.getItem(LANG_KEY)); } catch {}
+  const language = el('language');
+  language.add(new Option('', 'auto'));
+  for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+  language.onchange = () => {
+    choice = matchLanguage(language.value);
+    try {
+      if (choice) localStorage.setItem(LANG_KEY, choice);
+      else localStorage.removeItem(LANG_KEY);
+    } catch {}
+    if (location.protocol !== 'file:') {
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      history.replaceState(null, '', url);
+    }
+    translate();
+  };
+  window.addEventListener('languagechange', () => { if (!choice) translate(); });
+
+  const dialog = document.querySelector('dialog');
+  el('help').onclick = () => dialog.showModal();
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === '?') {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (!dialog.open) {
+        event.preventDefault();
+        dialog.showModal();
+      }
+    }
+  });
+
+  window.addEventListener('hashchange', () => {
+    applyHashParams();
+    renderAll(true);
+  });
+
+  // Boot sequence
+  loadStoredState();
+  applyHashParams();
+  renderVersionHeader();
+  initDialTicks();
+  initWestWedge();
+  translate();
+})();
+</script>
+</body>
+</html>

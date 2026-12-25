@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#ede7da">
+  <meta name="description" content="Sun Compass — a brass drafting compass for homebuyers to preview equinox and solstice sunlight paths, direct-light hours, and afternoon west-sun exposure offline.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sun Compass">
+  <meta property="og:description" content="Preview spring equinox, summer solstice, and winter solstice sunlight paths and west-sun glare right from a window. 100% offline, zero uploads.">
+  <meta property="og:url" content="https://peterkuo.github.io/sun-compass/">
+  <title>Sun Compass</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./solar.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div id="errorBar" class="error-bar" role="alert" hidden>
+    <span data-text="errorNotice">Something went wrong.</span>
+    <button id="errorReset" type="button" data-text="errorReset">Reset &amp; reload</button>
+  </div>
+
+  <main class="shell">
+    <header class="topbar">
+      <div class="title-group">
+        <strong id="appTitle" data-text="appName">Sun Compass</strong>
+        <span id="version" class="version-tag" dir="ltr"></span>
+      </div>
+      <div class="topbar-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" class="icon-btn" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div class="desk">
+      <section class="instrument-col" aria-label="Solar compass">
+        <div class="heading-bar">
+          <button id="nudgeLeft" class="nudge-btn" type="button" aria-label="-5°">−5°</button>
+          <div class="heading-readout" dir="ltr">
+            <output id="headingVal">180°</output>
+            <span id="headingDir" class="heading-dir">S</span>
+          </div>
+          <button id="nudgeRight" class="nudge-btn" type="button" aria-label="+5°">+5°</button>
+        </div>
+
+        <div class="compass-frame">
+          <svg id="compassDial" class="compass-svg" viewBox="0 0 360 360"
+               role="slider" tabindex="0" aria-label="Window heading"
+               aria-valuemin="0" aria-valuemax="359" aria-valuenow="180">
+            <defs>
+              <linearGradient id="brassRim" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#e3ca90"/>
+                <stop offset="28%" stop-color="#b48d44"/>
+                <stop offset="56%" stop-color="#765622"/>
+                <stop offset="80%" stop-color="#cfa963"/>
+                <stop offset="100%" stop-color="#5d4218"/>
+              </linearGradient>
+              <linearGradient id="brassInner" x1="100%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#694b1d"/>
+                <stop offset="45%" stop-color="#c9a55e"/>
+                <stop offset="100%" stop-color="#8b692b"/>
+              </linearGradient>
+              <radialGradient id="dialFace" cx="46%" cy="42%" r="60%">
+                <stop offset="0%" stop-color="#fcfaf4"/>
+                <stop offset="72%" stop-color="#f3ede0"/>
+                <stop offset="100%" stop-color="#ddd3bc"/>
+              </radialGradient>
+              <radialGradient id="glassGlint" cx="30%" cy="22%" r="65%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.34"/>
+                <stop offset="55%" stop-color="#ffffff" stop-opacity="0.06"/>
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="pivotPin" cx="35%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#f0dca8"/>
+                <stop offset="55%" stop-color="#ab833b"/>
+                <stop offset="100%" stop-color="#4e3612"/>
+              </radialGradient>
+              <filter id="dialShadow" x="-15%" y="-15%" width="130%" height="135%">
+                <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#3c301c" flood-opacity="0.22"/>
+              </filter>
+              <clipPath id="skyClip">
+                <circle cx="180" cy="180" r="118"/>
+              </clipPath>
+            </defs>
+
+            <!-- Outer brushed brass casing -->
+            <circle cx="180" cy="180" r="168" fill="url(#brassRim)" filter="url(#dialShadow)"/>
+            <circle cx="180" cy="180" r="165" fill="none" stroke="#f2dfb0" stroke-opacity="0.45" stroke-width="1"/>
+            <circle cx="180" cy="180" r="154" fill="url(#brassInner)"/>
+            <circle cx="180" cy="180" r="149" fill="url(#dialFace)"/>
+            <circle cx="180" cy="180" r="149" fill="none" stroke="#5b4624" stroke-opacity="0.28" stroke-width="1.2"/>
+
+            <!-- Fixed window field-of-view cone pointing straight ahead (12 o'clock) -->
+            <path id="windowCone" d="" fill="#d8a232" fill-opacity="0.16" stroke="#b07a1d" stroke-opacity="0.52" stroke-width="1.25"/>
+
+            <!-- Rotating engraved compass ring & solar projection -->
+            <g id="rotatingRose">
+              <g id="westWedge"></g>
+              <g id="tickMarks"></g>
+              <g id="cardinalLabels"></g>
+              <!-- Sky projection grid (elevation 0/30/60 deg) -->
+              <circle cx="180" cy="180" r="118" fill="none" stroke="#7c705c" stroke-opacity="0.32" stroke-width="0.9"/>
+              <circle cx="180" cy="180" r="78.67" fill="none" stroke="#7c705c" stroke-opacity="0.22" stroke-dasharray="2.5 3.5" stroke-width="0.8"/>
+              <circle cx="180" cy="180" r="39.33" fill="none" stroke="#7c705c" stroke-opacity="0.22" stroke-dasharray="2.5 3.5" stroke-width="0.8"/>
+              <line x1="62" y1="180" x2="298" y2="180" stroke="#7c705c" stroke-opacity="0.18" stroke-width="0.8"/>
+              <line x1="180" y1="62" x2="180" y2="298" stroke="#7c705c" stroke-opacity="0.18" stroke-width="0.8"/>
+              <g clip-path="url(#skyClip)">
+                <g id="solarPaths"></g>
+                <g id="solarDots"></g>
+              </g>
+              <!-- Subtle center cardinal needle -->
+              <g id="northNeedle">
+                <polygon points="180,156 185,180 180,176" fill="#b84a2c"/>
+                <polygon points="180,156 175,180 180,176" fill="#8f321b"/>
+                <polygon points="180,204 185,180 180,184" fill="#4f483d"/>
+                <polygon points="180,204 175,180 180,184" fill="#2e2922"/>
+              </g>
+            </g>
+
+            <!-- Fixed glass sheen & center brass pin -->
+            <circle cx="180" cy="180" r="148" fill="url(#glassGlint)" pointer-events="none"/>
+            <circle cx="180" cy="180" r="5.5" fill="url(#pivotPin)" stroke="#523915" stroke-width="0.9"/>
+
+            <!-- Fixed top lubber line & window frame indicator (12 o'clock) -->
+            <g class="lubber" pointer-events="none">
+              <line x1="180" y1="12" x2="180" y2="33" stroke="#8f321b" stroke-width="2.4" stroke-linecap="round"/>
+              <polygon points="180,36 173,22 187,22" fill="#b84a2c" stroke="#f7f2e4" stroke-width="1"/>
+              <rect x="150" y="6" width="60" height="7" rx="3.5" fill="#70521f" stroke="#ebd49c" stroke-width="1"/>
+            </g>
+          </svg>
+        </div>
+
+        <p class="drag-hint" data-text="dragHint">Drag the brass dial to match your window facing</p>
+
+        <div class="time-control">
+          <div class="time-header">
+            <label for="timeSlider" data-text="timeOfDay">Time of day</label>
+            <span id="timeReadout" class="mono" dir="ltr">09:00</span>
+            <span id="sunCoords" class="mono sun-coords" dir="ltr"></span>
+          </div>
+          <input id="timeSlider" type="range" min="300" max="1140" step="5" value="540">
+          <div class="time-ticks" dir="ltr">
+            <span>05:00</span>
+            <span>09:00</span>
+            <span>12:00</span>
+            <span>15:00</span>
+            <span>19:00</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-col" aria-label="Sunlight analysis">
+        <div id="westBanner" class="west-banner" data-level="none">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <div class="west-copy">
+            <strong id="westTitle"></strong>
+            <span id="westDetail" class="mono"></span>
+          </div>
+        </div>
+
+        <div class="card schedule-card">
+          <div class="card-head">
+            <h2 data-text="scheduleTitle">Direct window sunlight</h2>
+            <span id="spreadBadge" class="meta-pill mono" dir="ltr"></span>
+          </div>
+          <div id="seasonRows" class="season-rows"></div>
+          <div class="axis-labels" dir="ltr">
+            <span>05:00</span>
+            <span>12:00</span>
+            <span>19:00</span>
+          </div>
+          <div class="legend-row">
+            <span class="legend-item"><i class="swatch-west"></i><span data-text="westZoneLabel">Afternoon west sun</span></span>
+          </div>
+        </div>
+
+        <div class="card controls-card">
+          <div class="city-row" role="group" aria-label="Location">
+            <button id="cityTaipei" class="chip" type="button" data-city="taipei" data-text="cityTaipei">Taipei</button>
+            <button id="cityTaichung" class="chip" type="button" data-city="taichung" data-text="cityTaichung">Taichung</button>
+            <button id="cityKaohsiung" class="chip" type="button" data-city="kaohsiung" data-text="cityKaohsiung">Kaohsiung</button>
+            <button id="cityCustom" class="chip" type="button" data-city="custom" data-text="cityCustom">Custom</button>
+          </div>
+
+          <div id="customCoords" class="custom-coords" hidden>
+            <label class="field">
+              <span data-text="latLabel">Latitude</span>
+              <input id="latInput" type="number" step="0.001" min="-66.4" max="66.4" value="25.033" dir="ltr">
+            </label>
+            <label class="field">
+              <span data-text="lngLabel">Longitude</span>
+              <input id="lngInput" type="number" step="0.001" min="-180" max="180" value="121.565" dir="ltr">
+            </label>
+            <button id="applyCoords" class="primary-btn" type="button" data-text="applyBtn">Apply</button>
+          </div>
+
+          <div class="action-row">
+            <button id="sensorBtn" class="action-btn" type="button">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                <polygon points="15.5,8.5 13.5,13.5 8.5,15.5 10.5,10.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+              </svg>
+              <span id="sensorLabel" data-text="sensorStart">Live compass</span>
+            </button>
+            <button id="shareBtn" class="action-btn" type="button">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span data-text="shareBtn">Share</span>
+            </button>
+          </div>
+
+          <p id="sensorStatus" class="sensor-status" role="status" hidden></p>
+          <p class="steel-note" data-text="steelGuard">Indoor steel rebar can skew phone magnetometers. Drag the brass dial manually to fine-tune the heading.</p>
+          <p id="coordReadout" class="coord-readout mono" dir="ltr"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" class="icon-btn" aria-label="Close">×</button>
+    </form>
+
+    <section class="prefs-section">
+      <h3 data-text="prefsTitle">Preferences</h3>
+      <label class="pref-row">
+        <span data-text="windowWidthLabel">Window opening angle</span>
+        <select id="spreadSelect">
+          <option value="60">60°</option>
+          <option value="110" selected>110°</option>
+          <option value="150">150°</option>
+        </select>
+      </label>
+      <label class="pref-row">
+        <span data-text="horizonLabel">Obstacle horizon cutoff</span>
+        <select id="horizonSelect">
+          <option value="0" selected>0°</option>
+          <option value="10">10°</option>
+          <option value="20">20°</option>
+        </select>
+      </label>
+      <label class="pref-row">
+        <span data-text="declLabel">Magnetic declination (°)</span>
+        <input id="declInput" type="number" step="0.5" min="-30" max="30" value="0" dir="ltr">
+      </label>
+      <p class="pref-note" data-text="declHint">Set to about -4.5° in Taiwan for magnetic-to-true north correction when using the live sensor.</p>
+    </section>
+
+    <section class="guide-section">
+      <h3 data-text="guideReadTitle">Reading the arcs</h3>
+      <p data-text="guideReadBody">Stand facing the window so the top lubber mark points outside. Colored arcs show the sun path for Summer Solstice, Equinox, and Winter Solstice. Bold sunlit segments enter your window.</p>
+      <h3 data-text="guideSensorTitle">Sensor &amp; manual override</h3>
+      <p data-text="guideSensorBody">iOS Safari asks for motion permission once. Reinforced concrete and elevators distort compass sensors indoors; drag the brass dial or tap -5° / +5° whenever needed.</p>
+      <h3 data-text="guidePrivacyTitle">Offline &amp; privacy</h3>
+      <p data-text="guidePrivacyBody">All astronomy runs locally with zero uploads. Shared links place heading and coordinates after # in the URL fragment, never sent to a server.</p>
+    </section>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="sun-compass.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=sun-compass&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+</body>
+</html>
