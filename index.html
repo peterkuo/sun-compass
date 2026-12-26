@@ -44,6 +44,17 @@
     </header>
 
     <div class="desk">
+      <div id="westBanner" class="west-banner" data-level="none">
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <div class="west-copy">
+          <strong id="westTitle"></strong>
+          <span id="westDetail" class="mono"></span>
+        </div>
+      </div>
+
       <section class="instrument-col" aria-label="Solar compass">
         <div class="heading-bar">
           <button id="nudgeLeft" class="nudge-btn" type="button" aria-label="-5°">−5°</button>
@@ -113,6 +124,7 @@
               <circle cx="180" cy="180" r="118" fill="none" stroke="#7c705c" stroke-opacity="0.32" stroke-width="0.9"/>
               <circle cx="180" cy="180" r="78.67" fill="none" stroke="#7c705c" stroke-opacity="0.22" stroke-dasharray="2.5 3.5" stroke-width="0.8"/>
               <circle cx="180" cy="180" r="39.33" fill="none" stroke="#7c705c" stroke-opacity="0.22" stroke-dasharray="2.5 3.5" stroke-width="0.8"/>
+              <g id="horizonOverlay" pointer-events="none"></g>
               <line x1="62" y1="180" x2="298" y2="180" stroke="#7c705c" stroke-opacity="0.18" stroke-width="0.8"/>
               <line x1="180" y1="62" x2="180" y2="298" stroke="#7c705c" stroke-opacity="0.18" stroke-width="0.8"/>
               <g clip-path="url(#skyClip)">
@@ -142,6 +154,41 @@
         </div>
 
         <p class="drag-hint" data-text="dragHint">Drag the brass dial to match your window facing</p>
+      </section>
+
+      <div class="quick-actions">
+        <div class="action-row">
+          <button id="sensorBtn" class="action-btn" type="button">
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <polygon points="15.5,8.5 13.5,13.5 8.5,15.5 10.5,10.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+            </svg>
+            <span id="sensorLabel" data-text="sensorStart">Live compass</span>
+          </button>
+          <button id="shareBtn" class="action-btn" type="button">
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span data-text="shareBtn">Share</span>
+          </button>
+        </div>
+        <p id="sensorStatus" class="sensor-status" role="status" hidden></p>
+      </div>
+
+      <section class="card schedule-card" aria-label="Sunlight analysis">
+        <div class="card-head">
+          <h2 data-text="scheduleTitle">Direct window sunlight</h2>
+          <span id="spreadBadge" class="meta-pill mono" dir="ltr"></span>
+        </div>
+        <div id="seasonRows" class="season-rows"></div>
+        <div class="axis-labels" dir="ltr">
+          <span>05:00</span>
+          <span>12:00</span>
+          <span>19:00</span>
+        </div>
+        <div class="legend-row">
+          <span class="legend-item"><i class="swatch-west"></i><span data-text="westZoneLabel">Afternoon west sun</span></span>
+        </div>
 
         <div class="time-control">
           <div class="time-header">
@@ -160,79 +207,32 @@
         </div>
       </section>
 
-      <section class="panel-col" aria-label="Sunlight analysis">
-        <div id="westBanner" class="west-banner" data-level="none">
-          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
-            <path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-          </svg>
-          <div class="west-copy">
-            <strong id="westTitle"></strong>
-            <span id="westDetail" class="mono"></span>
-          </div>
+      <section class="card location-card" aria-label="Location">
+        <div class="city-row" role="group" aria-label="Location">
+          <button id="cityTaipei" class="chip" type="button" data-city="taipei" data-text="cityTaipei">Taipei</button>
+          <button id="cityTaichung" class="chip" type="button" data-city="taichung" data-text="cityTaichung">Taichung</button>
+          <button id="cityKaohsiung" class="chip" type="button" data-city="kaohsiung" data-text="cityKaohsiung">Kaohsiung</button>
+          <button id="cityCustom" class="chip" type="button" data-city="custom" data-text="cityCustom">Custom</button>
         </div>
 
-        <div class="card schedule-card">
-          <div class="card-head">
-            <h2 data-text="scheduleTitle">Direct window sunlight</h2>
-            <span id="spreadBadge" class="meta-pill mono" dir="ltr"></span>
-          </div>
-          <div id="seasonRows" class="season-rows"></div>
-          <div class="axis-labels" dir="ltr">
-            <span>05:00</span>
-            <span>12:00</span>
-            <span>19:00</span>
-          </div>
-          <div class="legend-row">
-            <span class="legend-item"><i class="swatch-west"></i><span data-text="westZoneLabel">Afternoon west sun</span></span>
-          </div>
+        <div id="customCoords" class="custom-coords" hidden>
+          <label class="field">
+            <span data-text="latLabel">Latitude</span>
+            <input id="latInput" type="number" step="0.001" min="-66.4" max="66.4" value="25.033" dir="ltr">
+          </label>
+          <label class="field">
+            <span data-text="lngLabel">Longitude</span>
+            <input id="lngInput" type="number" step="0.001" min="-180" max="180" value="121.565" dir="ltr">
+          </label>
+          <button id="applyCoords" class="primary-btn" type="button" data-text="applyBtn">Apply</button>
         </div>
 
-        <div class="card controls-card">
-          <div class="city-row" role="group" aria-label="Location">
-            <button id="cityTaipei" class="chip" type="button" data-city="taipei" data-text="cityTaipei">Taipei</button>
-            <button id="cityTaichung" class="chip" type="button" data-city="taichung" data-text="cityTaichung">Taichung</button>
-            <button id="cityKaohsiung" class="chip" type="button" data-city="kaohsiung" data-text="cityKaohsiung">Kaohsiung</button>
-            <button id="cityCustom" class="chip" type="button" data-city="custom" data-text="cityCustom">Custom</button>
-          </div>
-
-          <div id="customCoords" class="custom-coords" hidden>
-            <label class="field">
-              <span data-text="latLabel">Latitude</span>
-              <input id="latInput" type="number" step="0.001" min="-66.4" max="66.4" value="25.033" dir="ltr">
-            </label>
-            <label class="field">
-              <span data-text="lngLabel">Longitude</span>
-              <input id="lngInput" type="number" step="0.001" min="-180" max="180" value="121.565" dir="ltr">
-            </label>
-            <button id="applyCoords" class="primary-btn" type="button" data-text="applyBtn">Apply</button>
-          </div>
-
-          <div class="action-row">
-            <button id="sensorBtn" class="action-btn" type="button">
-              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
-                <polygon points="15.5,8.5 13.5,13.5 8.5,15.5 10.5,10.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
-              </svg>
-              <span id="sensorLabel" data-text="sensorStart">Live compass</span>
-            </button>
-            <button id="shareBtn" class="action-btn" type="button">
-              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              <span data-text="shareBtn">Share</span>
-            </button>
-          </div>
-
-          <p id="sensorStatus" class="sensor-status" role="status" hidden></p>
-          <p class="steel-note" data-text="steelGuard">Indoor steel rebar can skew phone magnetometers. Drag the brass dial manually to fine-tune the heading.</p>
-          <p id="coordReadout" class="coord-readout mono" dir="ltr"></p>
-        </div>
+        <p id="coordReadout" class="coord-readout mono" dir="ltr" hidden></p>
       </section>
     </div>
   </main>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" popover="manual"></div>
 
   <dialog aria-labelledby="guide">
     <form method="dialog" class="dialog-head">
@@ -260,7 +260,7 @@
       </label>
       <label class="pref-row">
         <span data-text="declLabel">Magnetic declination (°)</span>
-        <input id="declInput" type="number" step="0.5" min="-30" max="30" value="0" dir="ltr">
+        <input id="declInput" type="number" step="0.5" min="-30" max="30" value="-4.5" dir="ltr">
       </label>
       <p class="pref-note" data-text="declHint">Set to about -4.5° in Taiwan for magnetic-to-true north correction when using the live sensor.</p>
     </section>

@@ -172,25 +172,42 @@ button:active {
   font-size: 1.05rem;
 }
 
-/* Main two-column drafting desk */
+/* Main drafting desk: mobile-first above-the-fold flow, desktop 2-column grid */
 .desk {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(14px, 2.4vw, 28px);
+  gap: 10px;
   align-items: start;
 }
+.west-banner { order: 1; }
+.instrument-col { order: 2; }
+.quick-actions { order: 3; }
+.schedule-card { order: 4; }
+.location-card { order: 5; }
+
 @media (min-width: 820px), (orientation: landscape) and (min-width: 680px) {
   .desk {
-    grid-template-columns: minmax(290px, 420px) minmax(0, 1fr);
-    align-items: center;
+    grid-template-columns: minmax(290px, 410px) minmax(0, 1fr);
+    grid-template-areas:
+      "instrument west"
+      "instrument schedule"
+      "actions schedule"
+      "actions location";
+    gap: 12px clamp(18px, 2.6vw, 28px);
+    align-items: start;
   }
+  .instrument-col { grid-area: instrument; order: 0; }
+  .quick-actions { grid-area: actions; order: 0; align-self: start; }
+  .west-banner { grid-area: west; order: 0; }
+  .schedule-card { grid-area: schedule; order: 0; }
+  .location-card { grid-area: location; order: 0; }
 }
 
 .instrument-col {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -239,14 +256,19 @@ button:active {
 
 /* Compass SVG */
 .compass-frame {
-  width: min(100%, 360px);
+  width: min(100%, 284px);
   aspect-ratio: 1 / 1;
   display: grid;
   place-items: center;
 }
+@media (min-width: 820px), (orientation: landscape) and (min-width: 680px) {
+  .compass-frame {
+    width: min(100%, 352px);
+  }
+}
 @media (max-height: 500px) and (orientation: landscape) {
   .compass-frame {
-    width: min(100%, 270px);
+    width: min(100%, 260px);
   }
 }
 .compass-svg {
@@ -266,27 +288,44 @@ button:active {
   font-family: inherit;
   pointer-events: none;
 }
+.cardinal-hit {
+  cursor: pointer;
+  pointer-events: all;
+}
+.cardinal-hit:hover circle {
+  fill: rgba(143, 91, 26, 0.14);
+}
 
 .drag-hint {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   color: var(--ink-soft);
   text-align: center;
 }
 
-/* Time scrubber */
+/* Quick actions (Live sensor + Share) */
+.quick-actions {
+  width: 100%;
+  max-width: 352px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Time scrubber embedded in schedule card */
 .time-control {
-  width: min(100%, 352px);
-  padding: 10px 14px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--line);
+  width: 100%;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
 }
 .time-header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
   font-size: 0.88rem;
   margin-bottom: 4px;
 }
@@ -307,7 +346,6 @@ button:active {
   font-size: 0.82rem;
   color: var(--ink-soft);
   margin-inline-start: auto;
-  min-width: 9.5ch;
   text-align: end;
 }
 #timeSlider {
@@ -323,14 +361,6 @@ button:active {
   font-size: 0.72rem;
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
-}
-
-/* Right info & controls column */
-.panel-col {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
 }
 
 .card {
@@ -525,8 +555,8 @@ button:active {
   border: 1px solid rgba(184, 74, 44, 0.35);
 }
 
-/* Controls card */
-.controls-card {
+/* Location card */
+.location-card {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -618,22 +648,20 @@ button:active {
 }
 .sensor-status[hidden] { display: none; }
 
-.steel-note {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--ink-soft);
-  line-height: 1.4;
-}
 .coord-readout {
   margin: 0;
   font-size: 0.78rem;
   color: var(--ink-soft);
   text-align: end;
 }
+.coord-readout[hidden] { display: none; }
 
-/* Toast (never shifts layout) */
+/* Toast (Top Layer popover="manual", never shifts layout) */
 .toast {
   position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
   transform: translate(-50%, 10px);
@@ -818,6 +846,17 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; }
     </header>
 
     <div class="desk">
+      <div id="westBanner" class="west-banner" data-level="none">
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <div class="west-copy">
+          <strong id="westTitle"></strong>
+          <span id="westDetail" class="mono"></span>
+        </div>
+      </div>
+
       <section class="instrument-col" aria-label="Solar compass">
         <div class="heading-bar">
           <button id="nudgeLeft" class="nudge-btn" type="button" aria-label="-5°">−5°</button>
@@ -887,6 +926,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; }
               <circle cx="180" cy="180" r="118" fill="none" stroke="#7c705c" stroke-opacity="0.32" stroke-width="0.9"/>
               <circle cx="180" cy="180" r="78.67" fill="none" stroke="#7c705c" stroke-opacity="0.22" stroke-dasharray="2.5 3.5" stroke-width="0.8"/>
               <circle cx="180" cy="180" r="39.33" fill="none" stroke="#7c705c" stroke-opacity="0.22" stroke-dasharray="2.5 3.5" stroke-width="0.8"/>
+              <g id="horizonOverlay" pointer-events="none"></g>
               <line x1="62" y1="180" x2="298" y2="180" stroke="#7c705c" stroke-opacity="0.18" stroke-width="0.8"/>
               <line x1="180" y1="62" x2="180" y2="298" stroke="#7c705c" stroke-opacity="0.18" stroke-width="0.8"/>
               <g clip-path="url(#skyClip)">
@@ -916,6 +956,41 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; }
         </div>
 
         <p class="drag-hint" data-text="dragHint">Drag the brass dial to match your window facing</p>
+      </section>
+
+      <div class="quick-actions">
+        <div class="action-row">
+          <button id="sensorBtn" class="action-btn" type="button">
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <polygon points="15.5,8.5 13.5,13.5 8.5,15.5 10.5,10.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+            </svg>
+            <span id="sensorLabel" data-text="sensorStart">Live compass</span>
+          </button>
+          <button id="shareBtn" class="action-btn" type="button">
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span data-text="shareBtn">Share</span>
+          </button>
+        </div>
+        <p id="sensorStatus" class="sensor-status" role="status" hidden></p>
+      </div>
+
+      <section class="card schedule-card" aria-label="Sunlight analysis">
+        <div class="card-head">
+          <h2 data-text="scheduleTitle">Direct window sunlight</h2>
+          <span id="spreadBadge" class="meta-pill mono" dir="ltr"></span>
+        </div>
+        <div id="seasonRows" class="season-rows"></div>
+        <div class="axis-labels" dir="ltr">
+          <span>05:00</span>
+          <span>12:00</span>
+          <span>19:00</span>
+        </div>
+        <div class="legend-row">
+          <span class="legend-item"><i class="swatch-west"></i><span data-text="westZoneLabel">Afternoon west sun</span></span>
+        </div>
 
         <div class="time-control">
           <div class="time-header">
@@ -934,79 +1009,32 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; }
         </div>
       </section>
 
-      <section class="panel-col" aria-label="Sunlight analysis">
-        <div id="westBanner" class="west-banner" data-level="none">
-          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
-            <path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-          </svg>
-          <div class="west-copy">
-            <strong id="westTitle"></strong>
-            <span id="westDetail" class="mono"></span>
-          </div>
+      <section class="card location-card" aria-label="Location">
+        <div class="city-row" role="group" aria-label="Location">
+          <button id="cityTaipei" class="chip" type="button" data-city="taipei" data-text="cityTaipei">Taipei</button>
+          <button id="cityTaichung" class="chip" type="button" data-city="taichung" data-text="cityTaichung">Taichung</button>
+          <button id="cityKaohsiung" class="chip" type="button" data-city="kaohsiung" data-text="cityKaohsiung">Kaohsiung</button>
+          <button id="cityCustom" class="chip" type="button" data-city="custom" data-text="cityCustom">Custom</button>
         </div>
 
-        <div class="card schedule-card">
-          <div class="card-head">
-            <h2 data-text="scheduleTitle">Direct window sunlight</h2>
-            <span id="spreadBadge" class="meta-pill mono" dir="ltr"></span>
-          </div>
-          <div id="seasonRows" class="season-rows"></div>
-          <div class="axis-labels" dir="ltr">
-            <span>05:00</span>
-            <span>12:00</span>
-            <span>19:00</span>
-          </div>
-          <div class="legend-row">
-            <span class="legend-item"><i class="swatch-west"></i><span data-text="westZoneLabel">Afternoon west sun</span></span>
-          </div>
+        <div id="customCoords" class="custom-coords" hidden>
+          <label class="field">
+            <span data-text="latLabel">Latitude</span>
+            <input id="latInput" type="number" step="0.001" min="-66.4" max="66.4" value="25.033" dir="ltr">
+          </label>
+          <label class="field">
+            <span data-text="lngLabel">Longitude</span>
+            <input id="lngInput" type="number" step="0.001" min="-180" max="180" value="121.565" dir="ltr">
+          </label>
+          <button id="applyCoords" class="primary-btn" type="button" data-text="applyBtn">Apply</button>
         </div>
 
-        <div class="card controls-card">
-          <div class="city-row" role="group" aria-label="Location">
-            <button id="cityTaipei" class="chip" type="button" data-city="taipei" data-text="cityTaipei">Taipei</button>
-            <button id="cityTaichung" class="chip" type="button" data-city="taichung" data-text="cityTaichung">Taichung</button>
-            <button id="cityKaohsiung" class="chip" type="button" data-city="kaohsiung" data-text="cityKaohsiung">Kaohsiung</button>
-            <button id="cityCustom" class="chip" type="button" data-city="custom" data-text="cityCustom">Custom</button>
-          </div>
-
-          <div id="customCoords" class="custom-coords" hidden>
-            <label class="field">
-              <span data-text="latLabel">Latitude</span>
-              <input id="latInput" type="number" step="0.001" min="-66.4" max="66.4" value="25.033" dir="ltr">
-            </label>
-            <label class="field">
-              <span data-text="lngLabel">Longitude</span>
-              <input id="lngInput" type="number" step="0.001" min="-180" max="180" value="121.565" dir="ltr">
-            </label>
-            <button id="applyCoords" class="primary-btn" type="button" data-text="applyBtn">Apply</button>
-          </div>
-
-          <div class="action-row">
-            <button id="sensorBtn" class="action-btn" type="button">
-              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
-                <polygon points="15.5,8.5 13.5,13.5 8.5,15.5 10.5,10.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
-              </svg>
-              <span id="sensorLabel" data-text="sensorStart">Live compass</span>
-            </button>
-            <button id="shareBtn" class="action-btn" type="button">
-              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              <span data-text="shareBtn">Share</span>
-            </button>
-          </div>
-
-          <p id="sensorStatus" class="sensor-status" role="status" hidden></p>
-          <p class="steel-note" data-text="steelGuard">Indoor steel rebar can skew phone magnetometers. Drag the brass dial manually to fine-tune the heading.</p>
-          <p id="coordReadout" class="coord-readout mono" dir="ltr"></p>
-        </div>
+        <p id="coordReadout" class="coord-readout mono" dir="ltr" hidden></p>
       </section>
     </div>
   </main>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" popover="manual"></div>
 
   <dialog aria-labelledby="guide">
     <form method="dialog" class="dialog-head">
@@ -1034,7 +1062,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; }
       </label>
       <label class="pref-row">
         <span data-text="declLabel">Magnetic declination (°)</span>
-        <input id="declInput" type="number" step="0.5" min="-30" max="30" value="0" dir="ltr">
+        <input id="declInput" type="number" step="0.5" min="-30" max="30" value="-4.5" dir="ltr">
       </label>
       <p class="pref-note" data-text="declHint">Set to about -4.5° in Taiwan for magnetic-to-true north correction when using the live sensor.</p>
     </section>
@@ -1078,7 +1106,7 @@ SOFTWARE.</pre></details>
     </footer>
   </dialog>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';
@@ -1158,6 +1186,8 @@ const messages = {
     "sensorUnsupported": "No compass sensor available on this device. Drag the brass dial manually.",
     "sensorDenied": "Compass permission denied. Drag the brass dial manually.",
     "sensorActiveHint": "Live sensor active — move away from steel frames or drag dial to override.",
+    "sensorRelativeUnsupported": "Device only reports relative motion, not true north. Drag the dial or tap a direction.",
+    "horizonShort": "Cutoff",
     "invalidCoords": "Enter valid latitude and longitude.",
     "coordsApplied": "Location updated",
     "copiedLink": "Link copied",
@@ -1239,6 +1269,8 @@ const messages = {
     "sensorUnsupported": "此裝置無可用羅盤感測器，請直接拖曳黃銅盤面。",
     "sensorDenied": "未取得羅盤感測權限，請手動拖曳盤面。",
     "sensorActiveHint": "即時感測中——請遠離金屬窗框，或隨時拖曳盤面手動微調。",
+    "sensorRelativeUnsupported": "此裝置僅提供相對陀螺儀、無法取得真北方向，請手動拖曳盤面或點擊方位。",
+    "horizonShort": "遮擋",
     "invalidCoords": "請輸入有效的經緯度數值。",
     "coordsApplied": "已更新座標位置",
     "copiedLink": "已複製分享連結",
@@ -1320,6 +1352,8 @@ const messages = {
     "sensorUnsupported": "此设备无可用罗盘传感器，请手动拖动盘面。",
     "sensorDenied": "未获得罗盘权限，请手动拖动盘面。",
     "sensorActiveHint": "实时传感中——请远离金属窗框或手动拖动校正。",
+    "sensorRelativeUnsupported": "此设备仅提供相对陀螺仪、无法获取真北方向，请手动拖动盘面或点击方位。",
+    "horizonShort": "遮挡",
     "invalidCoords": "请输入有效的经纬度。",
     "coordsApplied": "已更新坐标",
     "copiedLink": "已复制分享链接",
@@ -1401,6 +1435,8 @@ const messages = {
     "sensorUnsupported": "この端末では方位センサーを使えません。手動で盤面を回してください。",
     "sensorDenied": "センサー許可が得られませんでした。手動で調整してください。",
     "sensorActiveHint": "センサー稼働中。金属枠から離すか手動で微調整できます。",
+    "sensorRelativeUnsupported": "この端末は相対角のみで真北を取得できません。盤面をドラッグするか方位をタップしてください。",
+    "horizonShort": "遮蔽",
     "invalidCoords": "有効な緯度・経度を入力してください。",
     "coordsApplied": "位置を更新しました",
     "copiedLink": "リンクをコピーしました",
@@ -1482,6 +1518,8 @@ const messages = {
     "sensorUnsupported": "이 기기에서는 센서를 사용할 수 없습니다. 직접 드래그하세요.",
     "sensorDenied": "센서 권한이 거부되었습니다. 직접 드래그하세요.",
     "sensorActiveHint": "센서 활성 중 — 금속 창틀을 피하거나 직접 드래그하세요.",
+    "sensorRelativeUnsupported": "이 기기는 상대 움직임만 제공해 진북을 알 수 없습니다. 다이얼을 드래그하거나 방위를 탭하세요.",
+    "horizonShort": "가림",
     "invalidCoords": "올바른 위도·경도를 입력하세요.",
     "coordsApplied": "위치가 업데이트됨",
     "copiedLink": "링크 복사됨",
@@ -1563,6 +1601,8 @@ const messages = {
     "sensorUnsupported": "Sin sensor disponible. Arrastra el dial manualmente.",
     "sensorDenied": "Permiso denegado. Arrastra el dial manualmente.",
     "sensorActiveHint": "Sensor activo: aléjate de marcos metálicos o ajusta a mano.",
+    "sensorRelativeUnsupported": "El dispositivo solo informa movimiento relativo, no el norte real. Arrastra el dial o toca una dirección.",
+    "horizonShort": "Bloqueo",
     "invalidCoords": "Introduce coordenadas válidas.",
     "coordsApplied": "Ubicación actualizada",
     "copiedLink": "Enlace copiado",
@@ -1644,6 +1684,8 @@ const messages = {
     "sensorUnsupported": "Sensor indisponível. Arraste o mostrador manualmente.",
     "sensorDenied": "Permissão negada. Arraste manualmente.",
     "sensorActiveHint": "Sensor ativo — afaste-se de metais ou ajuste manualmente.",
+    "sensorRelativeUnsupported": "O dispositivo informa apenas movimento relativo, não o norte real. Arraste o mostrador ou toque em uma direção.",
+    "horizonShort": "Bloqueio",
     "invalidCoords": "Informe coordenadas válidas.",
     "coordsApplied": "Local atualizado",
     "copiedLink": "Link copiado",
@@ -1725,6 +1767,8 @@ const messages = {
     "sensorUnsupported": "Capteur indisponible. Tournez le cadran manuellement.",
     "sensorDenied": "Autorisation refusée. Ajustez manuellement.",
     "sensorActiveHint": "Capteur actif — éloignez-vous des cadres métalliques.",
+    "sensorRelativeUnsupported": "Cet appareil fournit uniquement un mouvement relatif, pas le nord vrai. Faites glisser le cadran ou touchez une direction.",
+    "horizonShort": "Masque",
     "invalidCoords": "Entrez des coordonnées valides.",
     "coordsApplied": "Position mise à jour",
     "copiedLink": "Lien copié",
@@ -1806,6 +1850,8 @@ const messages = {
     "sensorUnsupported": "Kein Kompasssensor verfügbar. Manuell drehen.",
     "sensorDenied": "Berechtigung verweigert. Manuell drehen.",
     "sensorActiveHint": "Sensor aktiv — fern von Metallrahmen halten.",
+    "sensorRelativeUnsupported": "Das Gerät meldet nur relative Bewegung statt geografisch Nord. Drehen Sie das Zifferblatt oder tippen Sie auf eine Richtung.",
+    "horizonShort": "Horizont",
     "invalidCoords": "Gültige Koordinaten eingeben.",
     "coordsApplied": "Standort aktualisiert",
     "copiedLink": "Link kopiert",
@@ -1887,6 +1933,8 @@ const messages = {
     "sensorUnsupported": "Sensore non disponibile. Regola a mano.",
     "sensorDenied": "Permesso negato. Regola a mano.",
     "sensorActiveHint": "Sensore attivo — allontanati da infissi metallici.",
+    "sensorRelativeUnsupported": "Il dispositivo rileva solo il movimento relativo, non il nord reale. Trascina il quadrante o tocca una direzione.",
+    "horizonShort": "Ostacolo",
     "invalidCoords": "Inserisci coordinate valide.",
     "coordsApplied": "Posizione aggiornata",
     "copiedLink": "Link copiato",
@@ -1968,6 +2016,8 @@ const messages = {
     "sensorUnsupported": "Датчик компаса недоступен. Вращайте диск вручную.",
     "sensorDenied": "Доступ отклонён. Вращайте вручную.",
     "sensorActiveHint": "Датчик активен — держите подальше от металла.",
+    "sensorRelativeUnsupported": "Устройство передаёт только относительный поворот без истинного севера. Поверните диск вручную или нажмите на сторону света.",
+    "horizonShort": "Преграда",
     "invalidCoords": "Введите корректные координаты.",
     "coordsApplied": "Координаты обновлены",
     "copiedLink": "Ссылка скопирована",
@@ -2049,6 +2099,8 @@ const messages = {
     "sensorUnsupported": "Pusula sensörü yok. Elle sürükleyin.",
     "sensorDenied": "İzin reddedildi. Elle sürükleyin.",
     "sensorActiveHint": "Sensör etkin — metal çerçevelerden uzak durun.",
+    "sensorRelativeUnsupported": "Cihaz yalnızca göreli hareket bildiriyor, gerçek kuzeyi veremiyor. Kadranı sürükleyin veya bir yöne dokunun.",
+    "horizonShort": "Engel",
     "invalidCoords": "Geçerli koordinat girin.",
     "coordsApplied": "Konum güncellendi",
     "copiedLink": "Bağlantı kopyalandı",
@@ -2130,6 +2182,8 @@ const messages = {
     "sensorUnsupported": "الحساس غير متوفر. اسحب القرص يدويًا.",
     "sensorDenied": "تم رفض الإذن. اسحب يدويًا.",
     "sensorActiveHint": "الحساس يعمل — ابتعد عن الإطارات المعدنية.",
+    "sensorRelativeUnsupported": "يدعم هذا الجهاز الحركة النسبية فقط دون الشمال الحقيقي. اسحب القرص يدويًا أو انقر على اتجاه.",
+    "horizonShort": "عائق",
     "invalidCoords": "أدخل إحداثيات صالحة.",
     "coordsApplied": "تم تحديث الموقع",
     "copiedLink": "تم نسخ الرابط",
@@ -2211,6 +2265,8 @@ const messages = {
     "sensorUnsupported": "सेंसर उपलब्ध नहीं है। डायल हाथ से घुमाएँ।",
     "sensorDenied": "अनुमति नहीं मिली। हाथ से घुमाएँ।",
     "sensorActiveHint": "सेंसर सक्रिय है — धातु फ्रेम से दूर रखें।",
+    "sensorRelativeUnsupported": "यह डिवाइस केवल सापेक्ष गति देता है, वास्तविक उत्तर नहीं। डायल को खींचें या दिशा पर टैप करें।",
+    "horizonShort": "अवरोध",
     "invalidCoords": "सही अक्षांश व देशांतर लिखें।",
     "coordsApplied": "स्थान अपडेट हुआ",
     "copiedLink": "लिंक कॉपी हुआ",
@@ -2292,6 +2348,8 @@ const messages = {
     "sensorUnsupported": "কম্পাস সেন্সর নেই। হাতে ডায়াল ঘোরান।",
     "sensorDenied": "অনুমতি পাওয়া যায়নি। হাতে ঘোরান।",
     "sensorActiveHint": "সেন্সর চালু — ধাতব ফ্রেম থেকে দূরে থাকুন।",
+    "sensorRelativeUnsupported": "এই ডিভাইসটি কেবল আপেক্ষিক গতি দেয়, প্রকৃত উত্তর নয়। ডায়ালটি টানুন বা কোনো দিকে ট্যাপ করুন।",
+    "horizonShort": "বাধা",
     "invalidCoords": "সঠিক স্থানাঙ্ক লিখুন।",
     "coordsApplied": "অবস্থান আপডেট হয়েছে",
     "copiedLink": "লিঙ্ক কপি হয়েছে",
@@ -2373,6 +2431,8 @@ const messages = {
     "sensorUnsupported": "Sensor tidak tersedia. Seret manual.",
     "sensorDenied": "Izin ditolak. Seret manual.",
     "sensorActiveHint": "Sensor aktif — jauhi rangka logam.",
+    "sensorRelativeUnsupported": "Perangkat hanya melaporkan gerak relatif, bukan utara sejati. Seret dial atau ketuk arah mata angin.",
+    "horizonShort": "Halangan",
     "invalidCoords": "Masukkan koordinat valid.",
     "coordsApplied": "Lokasi diperbarui",
     "copiedLink": "Tautan disalin",
@@ -2454,6 +2514,8 @@ const messages = {
     "sensorUnsupported": "Không có cảm biến. Hãy kéo thủ công.",
     "sensorDenied": "Từ chối quyền. Hãy kéo thủ công.",
     "sensorActiveHint": "Cảm biến bật — tránh xa khung kim loại.",
+    "sensorRelativeUnsupported": "Thiết bị chỉ cung cấp chuyển động tương đối, không có hướng bắc thật. Hãy kéo mặt la bàn hoặc chạm vào hướng.",
+    "horizonShort": "Chắn",
     "invalidCoords": "Nhập tọa độ hợp lệ.",
     "coordsApplied": "Đã cập nhật vị trí",
     "copiedLink": "Đã sao chép liên kết",
@@ -2535,6 +2597,8 @@ const messages = {
     "sensorUnsupported": "ไม่มีเซนเซอร์เข็มทิศ กรุณาลากเอง",
     "sensorDenied": "ไม่ได้รับอนุญาต กรุณาลากเอง",
     "sensorActiveHint": "เซนเซอร์ทำงาน — อยู่ห่างจากกรอบโลหะ",
+    "sensorRelativeUnsupported": "อุปกรณ์นี้ให้เฉพาะการเคลื่อนไหวสัมพัทธ์ ไม่ใช่ทิศเหนือจริง กรุณาลากหน้าปัดหรือแตะทิศ",
+    "horizonShort": "บังแดด",
     "invalidCoords": "กรุณากรอกพิกัดที่ถูกต้อง",
     "coordsApplied": "อัปเดตพิกัดแล้ว",
     "copiedLink": "คัดลอกลิงก์แล้ว",
@@ -2895,14 +2959,18 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     minutes: 540,
     spread: 110,
     horizon: 0,
-    declination: 0
+    declination: -4.5
   };
 
   let state = { ...DEFAULT_STATE };
   let choice = null;
   let dragging = false;
+  let dragMoved = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
   let dragStartAngle = 0;
   let dragStartHeading = 0;
+  let pressedCardinalDeg = null;
   let sensorActive = false;
   let sensorListener = null;
   let sensorEventName = 'deviceorientation';
@@ -2939,6 +3007,15 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       localStorage.setItem(STATE_KEY, JSON.stringify({ ...state, schemaVersion: SCHEMA_VERSION }));
     } catch {
       // Safari private mode / quota exceeded fallback.
+    }
+  }
+
+  function clearShareHash() {
+    if (location.protocol === 'file:' || !location.hash) return;
+    try {
+      history.replaceState(null, '', location.pathname + location.search);
+    } catch {
+      // Ignore history API restrictions.
     }
   }
 
@@ -3003,9 +3080,21 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     const node = el('toast');
     if (!node) return;
     node.textContent = text;
+    try {
+      if (typeof node.showPopover === 'function' && !node.matches(':popover-open')) {
+        node.showPopover();
+      }
+    } catch {}
     node.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => node.classList.remove('show'), 1800);
+    toastTimer = setTimeout(() => {
+      node.classList.remove('show');
+      try {
+        if (typeof node.hidePopover === 'function' && node.matches(':popover-open')) {
+          node.hidePopover();
+        }
+      } catch {}
+    }, 1800);
   }
 
   // Build static compass tick marks (every 5°, medium every 15°, major every 30°).
@@ -3076,6 +3165,16 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       const rad = (item.deg * Math.PI) / 180;
       const x = CX + R_LABEL * Math.sin(rad);
       const y = CY - R_LABEL * Math.cos(rad);
+      const hit = svgEl('g', {
+        class: 'cardinal-hit',
+        'data-deg': String(item.deg)
+      });
+      hit.append(svgEl('circle', {
+        cx: x.toFixed(2),
+        cy: y.toFixed(2),
+        r: '14',
+        fill: 'transparent'
+      }));
       const node = svgEl('text', {
         x: x.toFixed(2),
         y: y.toFixed(2),
@@ -3087,8 +3186,38 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
         transform: `rotate(${item.deg} ${x.toFixed(2)} ${y.toFixed(2)})`
       });
       node.textContent = item.text;
-      g.append(node);
+      hit.append(node);
+      g.append(hit);
     }
+  }
+
+  function renderHorizonOverlay() {
+    const g = el('horizonOverlay');
+    if (!g) return;
+    g.replaceChildren();
+    if (state.horizon <= 0) return;
+    const rCut = R_SKY * (1 - state.horizon / 90);
+    const bandWidth = R_SKY - rCut;
+    const rMid = rCut + bandWidth / 2;
+    g.append(svgEl('circle', {
+      cx: CX,
+      cy: CY,
+      r: rMid.toFixed(2),
+      fill: 'none',
+      stroke: '#8f321b',
+      'stroke-opacity': '0.11',
+      'stroke-width': bandWidth.toFixed(2)
+    }));
+    g.append(svgEl('circle', {
+      cx: CX,
+      cy: CY,
+      r: rCut.toFixed(2),
+      fill: 'none',
+      stroke: '#8f321b',
+      'stroke-opacity': '0.68',
+      'stroke-dasharray': '5 3',
+      'stroke-width': '1.4'
+    }));
   }
 
   function renderWindowCone() {
@@ -3187,6 +3316,14 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     const dotsGroup = el('solarDots');
     dotsGroup.replaceChildren();
     const tz = currentTz();
+    const dict = t();
+    const seasonNames = {
+      summer: dict.seasonSummer,
+      equinox: dict.seasonEquinox,
+      winter: dict.seasonWinter
+    };
+    const positions = {};
+
     for (const season of solar.SEASONS) {
       const pos = solar.solarPosition({
         year: 2026,
@@ -3197,9 +3334,10 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
         lng: state.lng,
         tzOffsetMinutes: tz
       });
-      if (pos.elevation < 0) continue;
       const inWin = pos.elevation >= state.horizon &&
         solar.angularDiff(pos.azimuth, Math.round(state.heading)) <= state.spread / 2;
+      positions[season.id] = { pos, inWin };
+      if (pos.elevation < 0) continue;
       const pt = solar.projectSkyPoint(pos.azimuth, pos.elevation, 0, R_SKY, CX, CY);
       if (inWin) {
         dotsGroup.append(svgEl('circle', {
@@ -3219,14 +3357,19 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
         'stroke-width': '1.4'
       }));
     }
-    const eqPos = solar.solarPosition({
-      year: 2026, month: 3, day: 20, localMinutes: state.minutes,
-      lat: state.lat, lng: state.lng, tzOffsetMinutes: tz
-    });
-    const elText = eqPos.elevation >= 0
-      ? `${Math.round(eqPos.azimuth)}° / ${Math.round(eqPos.elevation)}°`
-      : t().belowHorizon || '--';
-    el('sunCoords').textContent = elText;
+
+    // Show the most relevant season's live azimuth/elevation with explicit season label:
+    // prioritize a season currently shining in-window, otherwise first above-horizon season.
+    const inWinOrder = ['equinox', 'summer', 'winter'];
+    let pickedId = inWinOrder.find(id => positions[id].pos.elevation >= 0 && positions[id].inWin);
+    if (!pickedId) pickedId = inWinOrder.find(id => positions[id].pos.elevation >= 0);
+
+    if (pickedId) {
+      const { pos } = positions[pickedId];
+      el('sunCoords').textContent = `${seasonNames[pickedId]} ${Math.round(pos.azimuth)}° / ${Math.round(pos.elevation)}°`;
+    } else {
+      el('sunCoords').textContent = dict.belowHorizon || '--';
+    }
     el('timeReadout').textContent = solar.formatMinutes(state.minutes);
     void seasons;
   }
@@ -3237,9 +3380,6 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     container.replaceChildren();
     const span = TIMELINE_END - TIMELINE_START;
     const needlePct = solar.clamp(((state.minutes - TIMELINE_START) / span) * 100, 0, 100, 0);
-    // West sun background hint band (13:00–19:00)
-    const westLeft = ((780 - TIMELINE_START) / span) * 100;
-    const westWidth = ((TIMELINE_END - 780) / span) * 100;
 
     const list = [
       { id: 'summer', label: dict.seasonSummer, date: '06/21', data: seasons.summer },
@@ -3279,12 +3419,6 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       const track = document.createElement('div');
       track.className = 'timeline-track';
 
-      const westBand = document.createElement('div');
-      westBand.className = 'timeline-west-zone';
-      westBand.style.left = westLeft.toFixed(2) + '%';
-      westBand.style.width = westWidth.toFixed(2) + '%';
-      track.append(westBand);
-
       for (const seg of row.data.directIntervals) {
         const s = Math.max(TIMELINE_START, seg.startMin);
         const e = Math.min(TIMELINE_END, seg.endMin);
@@ -3295,6 +3429,18 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
         bar.style.width = Math.max(1.2, ((e - s) / span) * 100).toFixed(2) + '%';
         bar.style.background = row.data.color;
         track.append(bar);
+      }
+
+      // Render west-sun warning hatching strictly over actual west-sun exposure intervals.
+      for (const wseg of row.data.westIntervals) {
+        const s = Math.max(TIMELINE_START, wseg.startMin);
+        const e = Math.min(TIMELINE_END, wseg.endMin);
+        if (e <= s) continue;
+        const westBand = document.createElement('div');
+        westBand.className = 'timeline-west-zone';
+        westBand.style.left = (((s - TIMELINE_START) / span) * 100).toFixed(2) + '%';
+        westBand.style.width = Math.max(1.2, ((e - s) / span) * 100).toFixed(2) + '%';
+        track.append(westBand);
       }
 
       const needle = document.createElement('div');
@@ -3339,26 +3485,35 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     for (const btn of document.querySelectorAll('.city-row .chip')) {
       btn.setAttribute('aria-pressed', btn.dataset.city === state.city ? 'true' : 'false');
     }
-    el('customCoords').hidden = state.city !== 'custom';
+    const isCustom = state.city === 'custom';
+    el('customCoords').hidden = !isCustom;
     el('latInput').value = state.lat.toFixed(3);
     el('lngInput').value = state.lng.toFixed(3);
-    const tzHours = currentTz() / 60;
-    const tzLabel = `UTC${tzHours >= 0 ? '+' : ''}${tzHours}`;
-    const latHem = state.lat >= 0 ? 'N' : 'S';
-    const lngHem = state.lng >= 0 ? 'E' : 'W';
-    el('coordReadout').textContent = `${Math.abs(state.lat).toFixed(3)}°${latHem}, ${Math.abs(state.lng).toFixed(3)}°${lngHem} · ${tzLabel}`;
+    const coordNode = el('coordReadout');
+    coordNode.hidden = !isCustom;
+    if (isCustom) {
+      const tzHours = currentTz() / 60;
+      const tzLabel = `UTC${tzHours >= 0 ? '+' : ''}${tzHours}`;
+      const latHem = state.lat >= 0 ? 'N' : 'S';
+      const lngHem = state.lng >= 0 ? 'E' : 'W';
+      coordNode.textContent = `${Math.abs(state.lat).toFixed(3)}°${latHem}, ${Math.abs(state.lng).toFixed(3)}°${lngHem} · ${tzLabel}`;
+    }
   }
 
   function renderAll(forceRecalc = false) {
     if (forceRecalc) lastCalcSignature = '';
+    const dict = t();
     const seasons = computeSeasonsIfNeeded();
     renderHeadingAndRotate();
     renderWindowCone();
+    renderHorizonOverlay();
     renderSolarPaths(seasons);
     renderSolarDots(seasons);
     renderSchedule(seasons);
     renderLocationUI();
-    el('spreadBadge').textContent = `${state.spread}°`;
+    el('spreadBadge').textContent = state.horizon > 0
+      ? `${state.spread}° · ${dict.horizonShort || 'Cutoff'} ${state.horizon}°`
+      : `${state.spread}°`;
     el('spreadSelect').value = String(state.spread);
     el('horizonSelect').value = String(state.horizon);
     el('declInput').value = String(state.declination);
@@ -3424,10 +3579,13 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   function setHeading(deg, persist = true) {
     state.heading = solar.normalizeDeg(deg);
     renderAll(false);
-    if (persist) saveState();
+    if (persist) {
+      saveState();
+      clearShareHash();
+    }
   }
 
-  // Smooth manual dial drag rotation (pointer capture, zero layout jitter).
+  // Smooth manual dial drag rotation & 8-way cardinal tap snap (pointer capture, zero layout jitter).
   function pointerAngle(event) {
     const rect = el('compassDial').getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
@@ -3439,7 +3597,14 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   dial.addEventListener('pointerdown', event => {
     if (event.button !== 0 && event.pointerType === 'mouse') return;
     if (sensorActive) stopSensor();
+    const hitNode = event.target && typeof event.target.closest === 'function'
+      ? event.target.closest('.cardinal-hit')
+      : null;
+    pressedCardinalDeg = hitNode ? Number(hitNode.dataset.deg) : null;
     dragging = true;
+    dragMoved = false;
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
     dial.classList.add('dragging');
     try { dial.setPointerCapture(event.pointerId); } catch {}
     dragStartAngle = pointerAngle(event);
@@ -3449,6 +3614,11 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
 
   dial.addEventListener('pointermove', event => {
     if (!dragging) return;
+    if (!dragMoved) {
+      const dist = Math.hypot(event.clientX - dragStartX, event.clientY - dragStartY);
+      if (dist < 5) return;
+      dragMoved = true;
+    }
     const delta = pointerAngle(event) - dragStartAngle;
     // Turning the dial card clockwise decreases the heading under the top lubber line.
     setHeading(dragStartHeading - delta, false);
@@ -3459,7 +3629,14 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     dragging = false;
     dial.classList.remove('dragging');
     try { dial.releasePointerCapture(event.pointerId); } catch {}
-    saveState();
+    if (!dragMoved && Number.isFinite(pressedCardinalDeg)) {
+      setHeading(pressedCardinalDeg, true);
+    } else if (dragMoved) {
+      saveState();
+      clearShareHash();
+    }
+    pressedCardinalDeg = null;
+    dragMoved = false;
   }
   dial.addEventListener('pointerup', endDrag);
   dial.addEventListener('pointercancel', endDrag);
@@ -3497,8 +3674,12 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     let raw = null;
     if (typeof event.webkitCompassHeading === 'number' && Number.isFinite(event.webkitCompassHeading)) {
       raw = event.webkitCompassHeading;
+    } else if (event.absolute === true && typeof event.alpha === 'number' && Number.isFinite(event.alpha)) {
+      raw = 360 - event.alpha;
     } else if (typeof event.alpha === 'number' && Number.isFinite(event.alpha)) {
-      raw = event.absolute ? 360 - event.alpha : 360 - event.alpha;
+      // Relative gyroscope only (not true north): stop rather than displaying a bogus heading.
+      stopSensor('sensorRelativeUnsupported');
+      return;
     }
     if (raw === null) return;
     const corrected = solar.normalizeDeg(raw + state.declination);
@@ -3562,6 +3743,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
         state.city = 'custom';
         renderLocationUI();
         saveState();
+        clearShareHash();
         return;
       }
       const preset = solar.CITY_PRESETS[id];
@@ -3571,6 +3753,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       state.lng = preset.lng;
       renderAll(true);
       saveState();
+      clearShareHash();
     };
   }
 
@@ -3586,6 +3769,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     state.lng = solar.clamp(lngVal, -180, 180, state.lng);
     renderAll(true);
     saveState();
+    clearShareHash();
     showToast(t().coordsApplied);
   };
 
@@ -3599,9 +3783,23 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     const url = buildShareUrl();
     const seasons = computeSeasonsIfNeeded();
     const h = Math.round(solar.normalizeDeg(state.heading));
+    const fullDirs = [
+      dict.dirN, dict.dirNE, dict.dirE, dict.dirSE,
+      dict.dirS, dict.dirSW, dict.dirW, dict.dirNW
+    ];
+    const dirName = fullDirs[solar.octantIndex(h)] || '';
+    const cityMap = {
+      taipei: dict.cityTaipei,
+      taichung: dict.cityTaichung,
+      kaohsiung: dict.cityKaohsiung
+    };
+    const placeLabel = cityMap[state.city] || `${state.lat.toFixed(2)}°, ${state.lng.toFixed(2)}°`;
     const level = solar.westSunLevel(seasons.summer.westHours, seasons.equinox.westHours);
     const levelLabel = level === 'strong' ? dict.westStrong : level === 'mild' ? dict.westMild : dict.westNone;
-    const summary = `${dict.appName} · ${h}° · ${seasons.summer.directHours.toFixed(1)}h / ${seasons.winter.directHours.toFixed(1)}h · ${levelLabel}`;
+    const peak = seasons.summer.westHours >= seasons.equinox.westHours ? seasons.summer : seasons.equinox;
+    const westStr = solar.formatIntervals(peak.westIntervals);
+    const westPart = westStr ? `${levelLabel} (${westStr})` : levelLabel;
+    const summary = `${dict.appName} | ${dirName} ${h}° (${placeLabel}) | ${dict.seasonSummer} ${seasons.summer.directHours.toFixed(1)}h · ${dict.seasonWinter} ${seasons.winter.directHours.toFixed(1)}h | ${westPart}`;
     if (navigator.share) {
       try {
         await navigator.share({ title: dict.appName, text: summary, url });
@@ -3612,7 +3810,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     }
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(url);
+        await navigator.clipboard.writeText(`${summary}\n${url}`);
         showToast(dict.copiedLink);
         return;
       }
@@ -3628,6 +3826,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       state.spread = val;
       renderAll(true);
       saveState();
+      clearShareHash();
     }
   };
 
@@ -3637,6 +3836,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       state.horizon = val;
       renderAll(true);
       saveState();
+      clearShareHash();
     }
   };
 

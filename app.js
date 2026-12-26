@@ -39,14 +39,18 @@
     minutes: 540,
     spread: 110,
     horizon: 0,
-    declination: 0
+    declination: -4.5
   };
 
   let state = { ...DEFAULT_STATE };
   let choice = null;
   let dragging = false;
+  let dragMoved = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
   let dragStartAngle = 0;
   let dragStartHeading = 0;
+  let pressedCardinalDeg = null;
   let sensorActive = false;
   let sensorListener = null;
   let sensorEventName = 'deviceorientation';
@@ -83,6 +87,15 @@
       localStorage.setItem(STATE_KEY, JSON.stringify({ ...state, schemaVersion: SCHEMA_VERSION }));
     } catch {
       // Safari private mode / quota exceeded fallback.
+    }
+  }
+
+  function clearShareHash() {
+    if (location.protocol === 'file:' || !location.hash) return;
+    try {
+      history.replaceState(null, '', location.pathname + location.search);
+    } catch {
+      // Ignore history API restrictions.
     }
   }
 
@@ -147,9 +160,21 @@
     const node = el('toast');
     if (!node) return;
     node.textContent = text;
+    try {
+      if (typeof node.showPopover === 'function' && !node.matches(':popover-open')) {
+        node.showPopover();
+      }
+    } catch {}
     node.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => node.classList.remove('show'), 1800);
+    toastTimer = setTimeout(() => {
+      node.classList.remove('show');
+      try {
+        if (typeof node.hidePopover === 'function' && node.matches(':popover-open')) {
+          node.hidePopover();
+        }
+      } catch {}
+    }, 1800);
   }
 
   // Build static compass tick marks (every 5°, medium every 15°, major every 30°).
@@ -220,6 +245,16 @@
       const rad = (item.deg * Math.PI) / 180;
       const x = CX + R_LABEL * Math.sin(rad);
       const y = CY - R_LABEL * Math.cos(rad);
+      const hit = svgEl('g', {
+        class: 'cardinal-hit',
+        'data-deg': String(item.deg)
+      });
+      hit.append(svgEl('circle', {
+        cx: x.toFixed(2),
+        cy: y.toFixed(2),
+        r: '14',
+        fill: 'transparent'
+      }));
       const node = svgEl('text', {
         x: x.toFixed(2),
         y: y.toFixed(2),
@@ -231,8 +266,38 @@
         transform: `rotate(${item.deg} ${x.toFixed(2)} ${y.toFixed(2)})`
       });
       node.textContent = item.text;
-      g.append(node);
+      hit.append(node);
+      g.append(hit);
     }
+  }
+
+  function renderHorizonOverlay() {
+    const g = el('horizonOverlay');
+    if (!g) return;
+    g.replaceChildren();
+    if (state.horizon <= 0) return;
+    const rCut = R_SKY * (1 - state.horizon / 90);
+    const bandWidth = R_SKY - rCut;
+    const rMid = rCut + bandWidth / 2;
+    g.append(svgEl('circle', {
+      cx: CX,
+      cy: CY,
+      r: rMid.toFixed(2),
+      fill: 'none',
+      stroke: '#8f321b',
+      'stroke-opacity': '0.11',
+      'stroke-width': bandWidth.toFixed(2)
+    }));
+    g.append(svgEl('circle', {
+      cx: CX,
+      cy: CY,
+      r: rCut.toFixed(2),
+      fill: 'none',
+      stroke: '#8f321b',
+      'stroke-opacity': '0.68',
+      'stroke-dasharray': '5 3',
+      'stroke-width': '1.4'
+    }));
   }
 
   function renderWindowCone() {
@@ -331,6 +396,14 @@
     const dotsGroup = el('solarDots');
     dotsGroup.replaceChildren();
     const tz = currentTz();
+    const dict = t();
+    const seasonNames = {
+      summer: dict.seasonSummer,
+      equinox: dict.seasonEquinox,
+      winter: dict.seasonWinter
+    };
+    const positions = {};
+
     for (const season of solar.SEASONS) {
       const pos = solar.solarPosition({
         year: 2026,
@@ -341,9 +414,10 @@
         lng: state.lng,
         tzOffsetMinutes: tz
       });
-      if (pos.elevation < 0) continue;
       const inWin = pos.elevation >= state.horizon &&
         solar.angularDiff(pos.azimuth, Math.round(state.heading)) <= state.spread / 2;
+      positions[season.id] = { pos, inWin };
+      if (pos.elevation < 0) continue;
       const pt = solar.projectSkyPoint(pos.azimuth, pos.elevation, 0, R_SKY, CX, CY);
       if (inWin) {
         dotsGroup.append(svgEl('circle', {
@@ -363,14 +437,19 @@
         'stroke-width': '1.4'
       }));
     }
-    const eqPos = solar.solarPosition({
-      year: 2026, month: 3, day: 20, localMinutes: state.minutes,
-      lat: state.lat, lng: state.lng, tzOffsetMinutes: tz
-    });
-    const elText = eqPos.elevation >= 0
-      ? `${Math.round(eqPos.azimuth)}° / ${Math.round(eqPos.elevation)}°`
-      : t().belowHorizon || '--';
-    el('sunCoords').textContent = elText;
+
+    // Show the most relevant season's live azimuth/elevation with explicit season label:
+    // prioritize a season currently shining in-window, otherwise first above-horizon season.
+    const inWinOrder = ['equinox', 'summer', 'winter'];
+    let pickedId = inWinOrder.find(id => positions[id].pos.elevation >= 0 && positions[id].inWin);
+    if (!pickedId) pickedId = inWinOrder.find(id => positions[id].pos.elevation >= 0);
+
+    if (pickedId) {
+      const { pos } = positions[pickedId];
+      el('sunCoords').textContent = `${seasonNames[pickedId]} ${Math.round(pos.azimuth)}° / ${Math.round(pos.elevation)}°`;
+    } else {
+      el('sunCoords').textContent = dict.belowHorizon || '--';
+    }
     el('timeReadout').textContent = solar.formatMinutes(state.minutes);
     void seasons;
   }
@@ -381,9 +460,6 @@
     container.replaceChildren();
     const span = TIMELINE_END - TIMELINE_START;
     const needlePct = solar.clamp(((state.minutes - TIMELINE_START) / span) * 100, 0, 100, 0);
-    // West sun background hint band (13:00–19:00)
-    const westLeft = ((780 - TIMELINE_START) / span) * 100;
-    const westWidth = ((TIMELINE_END - 780) / span) * 100;
 
     const list = [
       { id: 'summer', label: dict.seasonSummer, date: '06/21', data: seasons.summer },
@@ -423,12 +499,6 @@
       const track = document.createElement('div');
       track.className = 'timeline-track';
 
-      const westBand = document.createElement('div');
-      westBand.className = 'timeline-west-zone';
-      westBand.style.left = westLeft.toFixed(2) + '%';
-      westBand.style.width = westWidth.toFixed(2) + '%';
-      track.append(westBand);
-
       for (const seg of row.data.directIntervals) {
         const s = Math.max(TIMELINE_START, seg.startMin);
         const e = Math.min(TIMELINE_END, seg.endMin);
@@ -439,6 +509,18 @@
         bar.style.width = Math.max(1.2, ((e - s) / span) * 100).toFixed(2) + '%';
         bar.style.background = row.data.color;
         track.append(bar);
+      }
+
+      // Render west-sun warning hatching strictly over actual west-sun exposure intervals.
+      for (const wseg of row.data.westIntervals) {
+        const s = Math.max(TIMELINE_START, wseg.startMin);
+        const e = Math.min(TIMELINE_END, wseg.endMin);
+        if (e <= s) continue;
+        const westBand = document.createElement('div');
+        westBand.className = 'timeline-west-zone';
+        westBand.style.left = (((s - TIMELINE_START) / span) * 100).toFixed(2) + '%';
+        westBand.style.width = Math.max(1.2, ((e - s) / span) * 100).toFixed(2) + '%';
+        track.append(westBand);
       }
 
       const needle = document.createElement('div');
@@ -483,26 +565,35 @@
     for (const btn of document.querySelectorAll('.city-row .chip')) {
       btn.setAttribute('aria-pressed', btn.dataset.city === state.city ? 'true' : 'false');
     }
-    el('customCoords').hidden = state.city !== 'custom';
+    const isCustom = state.city === 'custom';
+    el('customCoords').hidden = !isCustom;
     el('latInput').value = state.lat.toFixed(3);
     el('lngInput').value = state.lng.toFixed(3);
-    const tzHours = currentTz() / 60;
-    const tzLabel = `UTC${tzHours >= 0 ? '+' : ''}${tzHours}`;
-    const latHem = state.lat >= 0 ? 'N' : 'S';
-    const lngHem = state.lng >= 0 ? 'E' : 'W';
-    el('coordReadout').textContent = `${Math.abs(state.lat).toFixed(3)}°${latHem}, ${Math.abs(state.lng).toFixed(3)}°${lngHem} · ${tzLabel}`;
+    const coordNode = el('coordReadout');
+    coordNode.hidden = !isCustom;
+    if (isCustom) {
+      const tzHours = currentTz() / 60;
+      const tzLabel = `UTC${tzHours >= 0 ? '+' : ''}${tzHours}`;
+      const latHem = state.lat >= 0 ? 'N' : 'S';
+      const lngHem = state.lng >= 0 ? 'E' : 'W';
+      coordNode.textContent = `${Math.abs(state.lat).toFixed(3)}°${latHem}, ${Math.abs(state.lng).toFixed(3)}°${lngHem} · ${tzLabel}`;
+    }
   }
 
   function renderAll(forceRecalc = false) {
     if (forceRecalc) lastCalcSignature = '';
+    const dict = t();
     const seasons = computeSeasonsIfNeeded();
     renderHeadingAndRotate();
     renderWindowCone();
+    renderHorizonOverlay();
     renderSolarPaths(seasons);
     renderSolarDots(seasons);
     renderSchedule(seasons);
     renderLocationUI();
-    el('spreadBadge').textContent = `${state.spread}°`;
+    el('spreadBadge').textContent = state.horizon > 0
+      ? `${state.spread}° · ${dict.horizonShort || 'Cutoff'} ${state.horizon}°`
+      : `${state.spread}°`;
     el('spreadSelect').value = String(state.spread);
     el('horizonSelect').value = String(state.horizon);
     el('declInput').value = String(state.declination);
@@ -568,10 +659,13 @@
   function setHeading(deg, persist = true) {
     state.heading = solar.normalizeDeg(deg);
     renderAll(false);
-    if (persist) saveState();
+    if (persist) {
+      saveState();
+      clearShareHash();
+    }
   }
 
-  // Smooth manual dial drag rotation (pointer capture, zero layout jitter).
+  // Smooth manual dial drag rotation & 8-way cardinal tap snap (pointer capture, zero layout jitter).
   function pointerAngle(event) {
     const rect = el('compassDial').getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
@@ -583,7 +677,14 @@
   dial.addEventListener('pointerdown', event => {
     if (event.button !== 0 && event.pointerType === 'mouse') return;
     if (sensorActive) stopSensor();
+    const hitNode = event.target && typeof event.target.closest === 'function'
+      ? event.target.closest('.cardinal-hit')
+      : null;
+    pressedCardinalDeg = hitNode ? Number(hitNode.dataset.deg) : null;
     dragging = true;
+    dragMoved = false;
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
     dial.classList.add('dragging');
     try { dial.setPointerCapture(event.pointerId); } catch {}
     dragStartAngle = pointerAngle(event);
@@ -593,6 +694,11 @@
 
   dial.addEventListener('pointermove', event => {
     if (!dragging) return;
+    if (!dragMoved) {
+      const dist = Math.hypot(event.clientX - dragStartX, event.clientY - dragStartY);
+      if (dist < 5) return;
+      dragMoved = true;
+    }
     const delta = pointerAngle(event) - dragStartAngle;
     // Turning the dial card clockwise decreases the heading under the top lubber line.
     setHeading(dragStartHeading - delta, false);
@@ -603,7 +709,14 @@
     dragging = false;
     dial.classList.remove('dragging');
     try { dial.releasePointerCapture(event.pointerId); } catch {}
-    saveState();
+    if (!dragMoved && Number.isFinite(pressedCardinalDeg)) {
+      setHeading(pressedCardinalDeg, true);
+    } else if (dragMoved) {
+      saveState();
+      clearShareHash();
+    }
+    pressedCardinalDeg = null;
+    dragMoved = false;
   }
   dial.addEventListener('pointerup', endDrag);
   dial.addEventListener('pointercancel', endDrag);
@@ -641,8 +754,12 @@
     let raw = null;
     if (typeof event.webkitCompassHeading === 'number' && Number.isFinite(event.webkitCompassHeading)) {
       raw = event.webkitCompassHeading;
+    } else if (event.absolute === true && typeof event.alpha === 'number' && Number.isFinite(event.alpha)) {
+      raw = 360 - event.alpha;
     } else if (typeof event.alpha === 'number' && Number.isFinite(event.alpha)) {
-      raw = event.absolute ? 360 - event.alpha : 360 - event.alpha;
+      // Relative gyroscope only (not true north): stop rather than displaying a bogus heading.
+      stopSensor('sensorRelativeUnsupported');
+      return;
     }
     if (raw === null) return;
     const corrected = solar.normalizeDeg(raw + state.declination);
@@ -706,6 +823,7 @@
         state.city = 'custom';
         renderLocationUI();
         saveState();
+        clearShareHash();
         return;
       }
       const preset = solar.CITY_PRESETS[id];
@@ -715,6 +833,7 @@
       state.lng = preset.lng;
       renderAll(true);
       saveState();
+      clearShareHash();
     };
   }
 
@@ -730,6 +849,7 @@
     state.lng = solar.clamp(lngVal, -180, 180, state.lng);
     renderAll(true);
     saveState();
+    clearShareHash();
     showToast(t().coordsApplied);
   };
 
@@ -743,9 +863,23 @@
     const url = buildShareUrl();
     const seasons = computeSeasonsIfNeeded();
     const h = Math.round(solar.normalizeDeg(state.heading));
+    const fullDirs = [
+      dict.dirN, dict.dirNE, dict.dirE, dict.dirSE,
+      dict.dirS, dict.dirSW, dict.dirW, dict.dirNW
+    ];
+    const dirName = fullDirs[solar.octantIndex(h)] || '';
+    const cityMap = {
+      taipei: dict.cityTaipei,
+      taichung: dict.cityTaichung,
+      kaohsiung: dict.cityKaohsiung
+    };
+    const placeLabel = cityMap[state.city] || `${state.lat.toFixed(2)}°, ${state.lng.toFixed(2)}°`;
     const level = solar.westSunLevel(seasons.summer.westHours, seasons.equinox.westHours);
     const levelLabel = level === 'strong' ? dict.westStrong : level === 'mild' ? dict.westMild : dict.westNone;
-    const summary = `${dict.appName} · ${h}° · ${seasons.summer.directHours.toFixed(1)}h / ${seasons.winter.directHours.toFixed(1)}h · ${levelLabel}`;
+    const peak = seasons.summer.westHours >= seasons.equinox.westHours ? seasons.summer : seasons.equinox;
+    const westStr = solar.formatIntervals(peak.westIntervals);
+    const westPart = westStr ? `${levelLabel} (${westStr})` : levelLabel;
+    const summary = `${dict.appName} | ${dirName} ${h}° (${placeLabel}) | ${dict.seasonSummer} ${seasons.summer.directHours.toFixed(1)}h · ${dict.seasonWinter} ${seasons.winter.directHours.toFixed(1)}h | ${westPart}`;
     if (navigator.share) {
       try {
         await navigator.share({ title: dict.appName, text: summary, url });
@@ -756,7 +890,7 @@
     }
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(url);
+        await navigator.clipboard.writeText(`${summary}\n${url}`);
         showToast(dict.copiedLink);
         return;
       }
@@ -772,6 +906,7 @@
       state.spread = val;
       renderAll(true);
       saveState();
+      clearShareHash();
     }
   };
 
@@ -781,6 +916,7 @@
       state.horizon = val;
       renderAll(true);
       saveState();
+      clearShareHash();
     }
   };
 

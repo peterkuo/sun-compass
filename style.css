@@ -157,25 +157,42 @@ button:active {
   font-size: 1.05rem;
 }
 
-/* Main two-column drafting desk */
+/* Main drafting desk: mobile-first above-the-fold flow, desktop 2-column grid */
 .desk {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(14px, 2.4vw, 28px);
+  gap: 10px;
   align-items: start;
 }
+.west-banner { order: 1; }
+.instrument-col { order: 2; }
+.quick-actions { order: 3; }
+.schedule-card { order: 4; }
+.location-card { order: 5; }
+
 @media (min-width: 820px), (orientation: landscape) and (min-width: 680px) {
   .desk {
-    grid-template-columns: minmax(290px, 420px) minmax(0, 1fr);
-    align-items: center;
+    grid-template-columns: minmax(290px, 410px) minmax(0, 1fr);
+    grid-template-areas:
+      "instrument west"
+      "instrument schedule"
+      "actions schedule"
+      "actions location";
+    gap: 12px clamp(18px, 2.6vw, 28px);
+    align-items: start;
   }
+  .instrument-col { grid-area: instrument; order: 0; }
+  .quick-actions { grid-area: actions; order: 0; align-self: start; }
+  .west-banner { grid-area: west; order: 0; }
+  .schedule-card { grid-area: schedule; order: 0; }
+  .location-card { grid-area: location; order: 0; }
 }
 
 .instrument-col {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -224,14 +241,19 @@ button:active {
 
 /* Compass SVG */
 .compass-frame {
-  width: min(100%, 360px);
+  width: min(100%, 284px);
   aspect-ratio: 1 / 1;
   display: grid;
   place-items: center;
 }
+@media (min-width: 820px), (orientation: landscape) and (min-width: 680px) {
+  .compass-frame {
+    width: min(100%, 352px);
+  }
+}
 @media (max-height: 500px) and (orientation: landscape) {
   .compass-frame {
-    width: min(100%, 270px);
+    width: min(100%, 260px);
   }
 }
 .compass-svg {
@@ -251,27 +273,44 @@ button:active {
   font-family: inherit;
   pointer-events: none;
 }
+.cardinal-hit {
+  cursor: pointer;
+  pointer-events: all;
+}
+.cardinal-hit:hover circle {
+  fill: rgba(143, 91, 26, 0.14);
+}
 
 .drag-hint {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   color: var(--ink-soft);
   text-align: center;
 }
 
-/* Time scrubber */
+/* Quick actions (Live sensor + Share) */
+.quick-actions {
+  width: 100%;
+  max-width: 352px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Time scrubber embedded in schedule card */
 .time-control {
-  width: min(100%, 352px);
-  padding: 10px 14px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--line);
+  width: 100%;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
 }
 .time-header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
   font-size: 0.88rem;
   margin-bottom: 4px;
 }
@@ -292,7 +331,6 @@ button:active {
   font-size: 0.82rem;
   color: var(--ink-soft);
   margin-inline-start: auto;
-  min-width: 9.5ch;
   text-align: end;
 }
 #timeSlider {
@@ -308,14 +346,6 @@ button:active {
   font-size: 0.72rem;
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
-}
-
-/* Right info & controls column */
-.panel-col {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
 }
 
 .card {
@@ -510,8 +540,8 @@ button:active {
   border: 1px solid rgba(184, 74, 44, 0.35);
 }
 
-/* Controls card */
-.controls-card {
+/* Location card */
+.location-card {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -603,22 +633,20 @@ button:active {
 }
 .sensor-status[hidden] { display: none; }
 
-.steel-note {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--ink-soft);
-  line-height: 1.4;
-}
 .coord-readout {
   margin: 0;
   font-size: 0.78rem;
   color: var(--ink-soft);
   text-align: end;
 }
+.coord-readout[hidden] { display: none; }
 
-/* Toast (never shifts layout) */
+/* Toast (Top Layer popover="manual", never shifts layout) */
 .toast {
   position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
   left: 50%;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
   transform: translate(-50%, 10px);

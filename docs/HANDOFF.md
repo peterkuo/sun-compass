@@ -31,4 +31,13 @@ node ../webapp-kit/tools/stability-smoke.mjs sun-compass
 ```
 
 ## 狀態與待填
-- 待完成本輪驗收、`git` 提交、節流建倉、`Pages` 部署與 `directory-queue` 投遞後更新下方結果。
+- `v002`（2026-12-26）依 `docs/REVIEW.md` 完成 Top 3 與關鍵 Bug 修繕：
+  1. **手機首屏與感測動線重排（R100）**：手機直立（`<820px`）依序呈現 `#westBanner` 西曬結論 → `.instrument-col` 黃銅羅盤（限寬 `284px`）→ `.quick-actions`（`#sensorBtn` 與 `#shareBtn` 落於首屏拇指區）→ `.schedule-card`（內嵌對齊 `05:00–19:00` 軸之 `.time-control`）→ `.location-card`；刪除重複 `.steel-note`，非自訂模式隱藏 `#coordReadout`；桌機雙欄採 CSS Grid 平衡左右高度。
+  2. **關鍵邏輯 Bug 修補**：
+     - `#sunCoords` 不再寫死春分，改依目前時刻優先挑選射入窗內或在地平線以上的季節並明確標註季節名稱。
+     - `handleOrientation` 修正非 `absolute` 相對陀螺儀死分支，遇到非真北事件時安全停止並顯示 18 語系 `sensorRelativeUnsupported` 提示引導手動拖曳。
+     - `state.horizon > 0` 時於 `#compassDial`（`#horizonOverlay`）繪製遮擋仰角虛線警戒環與陰影帶，並於 `#spreadBadge` 顯示遮擋角標記（18 語系 `horizonShort`）。
+     - 手動拖曳、八方位點選、切換城市或調整張角／遮擋角時以 `history.replaceState` 清除過時 `#` 分享參數，避免重整還原舊連結。
+     - 時間軸 `.timeline-west-zone` 改依各季真實 `westIntervals` 繪製，不再於面東或冬至鋪滿 13:00–19:00 紅斜紋；台灣預設磁偏角調為 `-4.5°`。
+  3. **八方位熱區與人話分享＋R098 Toast**：SVG `#cardinalLabels` 升級為 `.cardinal-hit` 可點擊吸附 8 方位（不影響拖曳）；`#shareBtn` 產出含方位、城市、夏／冬至日照與西曬時段之人話摘要並於桌機連同網址複製；`#toast` 改為 `popover="manual"` Top Layer。
+  4. **驗收結果**：`node tools/prepare-preview.mjs`（編版 `v002` 並重建 `offline.html`）、`node --test tools/verify.mjs`（21/21 PASS）、`stability-lint.mjs sun-compass`（0 error, 0 warn）、`stability-smoke.mjs sun-compass`（5/5 gates PASS）。
